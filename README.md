@@ -1,5 +1,7 @@
 # Catálogo para pequeños negocios
 
+Web publicada: [Mostrador](https://mostrador-ferperez3d.pages.dev). Acceso: [crear cuenta o entrar](https://mostrador-ferperez3d.pages.dev/entrar).
+
 Mostrador es el nombre elegido para la web. El repositorio interno se llama `catalogo-negocios`; ese nombre no cambia la marca que ve el cliente.
 
 Web independiente con correo y contraseña, administración desde el celular y catálogo público por negocio. Los clientes consultan productos o servicios y abren WhatsApp con el nombre, precio o solicitud de cotización del producto. No se procesa ningún pago.
@@ -8,10 +10,12 @@ Web independiente con correo y contraseña, administración desde el celular y c
 
 - Cliente implementado con Vite y Supabase JS; registro, acceso, recuperación de contraseña, creación de negocios, productos, borradores, fotos, identidad y catálogo público.
 - Proyecto Supabase `xmigcrwsttukaqbexkct` creado en la organización elegida. La migración inicial ya está aplicada. No volver a aplicarla sobre este proyecto.
-- Confirmado mediante consultas de lectura: base vacía, RLS activo, lectura anónima de tabla privada denegada y bucket privado.
+- Las consultas iniciales de lectura confirmaron una base vacía, RLS activo, lectura anónima de tabla privada denegada y bucket privado.
 - La prueba transaccional `tests/security.sql` NO se ejecutó en remoto: su confirmación fue cancelada. Incluye escrituras y borrados de fixtures y no debe usarse en producción ni ejecutarse automáticamente.
 - Pasaron 32 comprobaciones de navegador con Supabase simulado, la prueba de validación de imágenes y la compilación de producción. Los datos ficticios nunca se enviaron a Supabase.
-- Pendientes: publicar en Cloudflare, configurar las direcciones de Auth y un servicio de correo, y probar un ciclo real de acceso/carga/consulta en el sitio publicado. No es todavía un servicio listo para entregar a clientes.
+- La publicación pasó 33 comprobaciones reales de lectura: rutas, archivos, encabezados, panel sin sesión y rechazo de la API privada. No se crearon cuentas ni se enviaron correos durante esas comprobaciones. El script está en `tests/live-readonly.mjs`.
+- Publicado en Cloudflare Pages como `mostrador-ferperez3d`. El usuario confirmó haber guardado las direcciones de Auth indicadas abajo.
+- Pendientes: probar un ciclo real de registro/correo/acceso/carga/consulta y configurar un servicio de correo para clientes. El sitio está publicado, pero la operación con clientes reales todavía no está validada.
 
 ## Desarrollo
 
@@ -31,20 +35,25 @@ La conexión del proyecto seleccionado está guardada sólo en `.env.local`, exc
 
 ## Publicación en Cloudflare
 
-Este es un sitio estático: no necesita servidor propio. Se puede conectar el repositorio a Cloudflare Pages con comando de compilación `npm run build` y salida `dist`. Configura las dos variables VITE anteriores en Cloudflare y usa Node 22 o posterior compatible. `public/_redirects` permite abrir directamente `/entrar`, `/panel`, `/recuperar` y `/c/slug`.
+El proyecto actual usa Cloudflare Pages con **Direct Upload**, con la carpeta `dist` compilada localmente. `wrangler.jsonc` configura el nombre y esa carpeta. Pages sirve `index.html` como fallback de la aplicación cuando no existe `404.html`; así se abren directamente `/entrar`, `/panel`, `/recuperar` y `/c/slug`. `_redirects` contiene sólo comentarios: no añadir rewrites explícitos a `/index.html`, porque pueden provocar una redirección canónica a `/`.
 
-También se incluye `wrangler.jsonc` para publicar como Worker con Static Assets y fallback de aplicación. El nombre `catalogo-ferperez3d` es interno/provisional; la dirección exacta depende de la cuenta de Cloudflare. Para esta alternativa usa Wrangler autenticado en tu cuenta, compila y ejecuta `wrangler deploy`. No hay código Worker ni funciones de pago en este proyecto.
+Para volver a publicar, usa una instalación de Wrangler autorizada en la cuenta correcta, con acceso a Pages:
 
-No se ha publicado automáticamente en ninguna cuenta de alojamiento.
+```sh
+npm run build
+wrangler pages deploy dist --project-name mostrador-ferperez3d --branch main
+```
 
-Documentación oficial: [Cloudflare Static Assets](https://developers.cloudflare.com/workers/static-assets/), [Pages con Vite](https://developers.cloudflare.com/pages/framework-guides/deploy-a-vite3-project/).
+GitHub guarda el código; un push a este repositorio **no redespliega automáticamente** este proyecto Direct Upload. Para automatizarlo conservando la URL se puede añadir GitHub Actions con Wrangler y una credencial de despliegue guardada en los secretos del repositorio. No se ha habilitado esa automatización. Otra opción es crear un proyecto distinto con integración Git nativa. En ese caso se necesitan las dos variables VITE en el entorno de compilación de Cloudflare.
+
+Documentación oficial: [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/), [CI con Wrangler](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/).
 
 ## Acceso por correo
 
-Cuando exista una URL pública, en Supabase → Authentication → URL Configuration:
+En Supabase → Authentication → URL Configuration, el usuario confirmó estos valores:
 
-1. Site URL: la dirección pública del sitio.
-2. Redirect URLs: esa misma dirección con `/panel` y con `/recuperar`.
+1. Site URL: `https://mostrador-ferperez3d.pages.dev`.
+2. Redirect URLs: `https://mostrador-ferperez3d.pages.dev/panel` y `https://mostrador-ferperez3d.pages.dev/recuperar`.
 3. Mantener la confirmación por correo y el proveedor de correo/contraseña activos.
 4. Para abrir registros a clientes, configurar un proveedor de correo SMTP. El servicio de correo predeterminado de Supabase es para pruebas, restringe destinatarios y tiene límites bajos. No se ha contratado ni conectado un proveedor de correo.
 
