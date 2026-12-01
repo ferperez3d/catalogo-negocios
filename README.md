@@ -15,7 +15,8 @@ Web independiente con correo y contraseña, administración desde el celular y c
 - Pasaron 32 comprobaciones de navegador con Supabase simulado, la prueba de validación de imágenes y la compilación de producción. Los datos ficticios nunca se enviaron a Supabase.
 - La publicación pasó 33 comprobaciones reales de lectura: rutas, archivos, encabezados, panel sin sesión y rechazo de la API privada. No se crearon cuentas ni se enviaron correos durante esas comprobaciones. El script está en `tests/live-readonly.mjs`.
 - Publicado en Cloudflare Pages como `mostrador-ferperez3d`. El usuario confirmó haber guardado las direcciones de Auth indicadas abajo.
-- Pendientes: probar un ciclo real de registro/correo/acceso/carga/consulta y configurar un servicio de correo para clientes. El sitio está publicado, pero la operación con clientes reales todavía no está validada.
+- La primera cuenta completó registro, confirmación por correo y acceso al panel. La consulta de lectura verificó una cuenta confirmada; todavía no había negocios ni productos guardados al realizar esa comprobación.
+- Pendientes: guardar el primer negocio y producto real, comprobar su catálogo/WhatsApp y configurar un servicio de correo para clientes. El sitio está publicado, pero la operación con clientes reales todavía no está validada.
 
 ## Desarrollo
 
