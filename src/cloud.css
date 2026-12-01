@@ -1,0 +1,54 @@
+.cloud-account, .cloud-onboarding { font: 400 16px/1.55 "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif; color: #20352c; }
+.cloud-account *, .cloud-onboarding * { box-sizing: border-box; }
+.cloud-account { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px 28px; padding: 18px 24px; margin: 0 0 24px; border: 1px solid #dce6df; border-radius: 12px; background: #fff; }
+.cloud-account-person { min-width: 0; display: flex; align-items: center; gap: 11px; }
+.cloud-avatar { display: inline-flex; align-items: center; justify-content: center; width: 39px; height: 39px; flex: 0 0 auto; background: #eaf4ed; border: 1px solid #d7e7dc; border-radius: 50%; color: #08624d; font-weight: 650; }
+.cloud-account-identity { min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.cloud-account-identity strong { font-size: .9375rem; font-weight: 650; }
+.cloud-account-identity span { color: #65776b; font-size: .875rem; }
+.cloud-account-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 17px; min-width: 0; }
+.cloud-account-actions > a { display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; color: #08624d; text-decoration: none; text-underline-offset: .2em; }
+.cloud-account-actions > a:hover { text-decoration: underline; }
+.cloud-account-actions > .cloud-signout { color: #65776b; }
+.cloud-account-guest > p { min-width: 0; margin: 0; font-size: 1rem; }
+.cloud-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 10px 15px; border: 1px solid #cfded3; border-radius: 8px; background: #fff; color: #28583f; font: 600 .875rem/1.45 "Segoe UI", system-ui, sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
+.cloud-button:hover { background: #f0f6f2; }
+.cloud-button.cloud-primary { background: #08755c; border-color: #08755c; color: #fff; }
+.cloud-button.cloud-primary:hover { background: #075640; border-color: #075640; }
+.cloud-button:disabled { opacity: .65; cursor: wait; }
+.cloud-button:focus-visible, .cloud-account-actions > a:focus-visible, .cloud-first-business input:focus-visible { outline: 3px solid #69af95; outline-offset: 3px; }
+.cloud-onboarding { max-width: 590px; margin: 7vh auto 40px; padding: 42px; border: 1px solid #dce6df; border-radius: 18px; background: #fff; box-shadow: 0 12px 40px rgb(26 56 38 / 5%); }
+.cloud-onboarding-mark { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; margin-bottom: 25px; border-radius: 15px; background: #08755c; color: #fff; font: 400 35px/1 Georgia, serif; padding-bottom: 5px; }
+.cloud-onboarding > .cloud-eyebrow { margin: 0 0 12px; font-size: .875rem; line-height: 1.5; color: #08624d; font-weight: 650; letter-spacing: .08em; }
+.cloud-onboarding h1 { margin: 0 0 17px; font-size: 2.2rem; line-height: 1.15; font-weight: 650; letter-spacing: -.045em; }
+.cloud-onboarding > p:not(.cloud-eyebrow) { margin: 0 0 27px; color: #65776b; line-height: 1.7; font-size: 1rem; }
+.cloud-first-business { margin-top: 29px; }
+.cloud-first-business label { display: block; margin: 0 0 8px; color: #314d3e; font-size: .9375rem; font-weight: 600; }
+.cloud-first-business input { width: 100%; min-width: 0; min-height: 49px; padding: 11px 13px; border: 1px solid #c9d8ce; border-radius: 8px; background: #fff; color: #20352c; font: 400 1rem/1.5 "Segoe UI", system-ui, sans-serif; }
+.cloud-first-business input::placeholder { color: #829187; }
+.cloud-first-business > .cloud-button { width: 100%; margin-top: 12px; min-height: 48px; font-size: .9375rem; }
+.cloud-form-error { margin: 8px 0 0; color: #b02c3e; font-size: .875rem; line-height: 1.5; }
+.cloud-form-error:empty { display: none; }
+.sidebar { overflow-y: auto; }
+.sidebar .cloud-account { margin: 0; padding: 14px 10px; gap: 12px; }
+.sidebar .cloud-account-actions { gap: 3px; }
+.sidebar .cloud-account-actions > a { width: 100%; }
+.sidebar .cloud-account-actions .cloud-button { width: 100%; }
+@media (max-width: 700px) {
+  .sidebar .cloud-account-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .sidebar .cloud-account-actions > a { justify-content: center; text-align: center; }
+  .cloud-account { align-items: flex-start; padding: 17px 18px; gap: 12px; }
+  .cloud-account-person { width: 100%; }
+  .cloud-account-actions { width: 100%; gap: 5px 16px; }
+  .cloud-account-actions .cloud-button { width: 100%; }
+  .cloud-account-actions > .cloud-signout { margin-left: 0; }
+  .cloud-onboarding { width: calc(100% - 32px); padding: 30px 24px; margin-top: 5vh; }
+  .cloud-onboarding h1 { font-size: 1.8rem; }
+}
+@media (max-width: 380px) {
+  .cloud-account { padding-inline: 14px; }
+  .cloud-account-actions { column-gap: 12px; }
+  .cloud-onboarding { width: calc(100% - 24px); padding: 27px 20px; }
+  .cloud-onboarding h1 { font-size: 1.65rem; }
+}
+

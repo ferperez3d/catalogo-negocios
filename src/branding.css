@@ -1,0 +1,84 @@
+.branding-page { min-width: 0; }
+.branding-page .branding-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 310px); gap: 28px; align-items: start; }
+.branding-page .branding-form { min-width: 0; display: grid; gap: 22px; }
+.branding-page .branding-card { min-width: 0; background: #fff; border: 1px solid #dfe7e2; border-radius: 14px; padding: 28px; box-shadow: 0 8px 24px rgb(22 54 38 / 3%); }
+.branding-page .branding-section-heading { margin-bottom: 22px; }
+.branding-page .branding-section-heading h2 { margin: 0 0 5px; font-size: 1.25rem; }
+.branding-page .branding-section-heading p { margin: 0; color: #65766d; font-size: .9375rem; line-height: 1.6; }
+.branding-page .field:last-child { margin-bottom: 0; }
+.branding-page .field > label { font-size: .875rem; }
+.branding-page input, .branding-page textarea { min-width: 0; font-size: 1rem; }
+.branding-page textarea { min-height: 116px; }
+.branding-page .branding-logo-row { display: flex; align-items: flex-start; gap: 18px; }
+.branding-page .branding-logo-preview { display: flex; align-items: center; justify-content: center; flex: 0 0 86px; width: 86px; height: 86px; padding: 8px; overflow: hidden; background: #f5f8f5; border: 1px solid #dfe7e2; border-radius: 12px; }
+.branding-page .branding-logo-preview img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.branding-page .branding-logo-preview span { display: inline-flex; align-items: center; justify-content: center; color: #7b9485; }
+.branding-page .branding-logo-preview svg { width: 32px; height: 32px; }
+.branding-page .branding-logo-controls { min-width: 0; flex: 1; }
+.branding-page input[type="file"] { width: 100%; max-width: 100%; min-height: 44px; font-size: .875rem; color: #65766d; }
+.branding-page input[type="file"]::file-selector-button { font: inherit; min-height: 44px; padding: 9px 12px; border: 1px solid #cfdcd3; border-radius: 7px; background: #fff; color: #365744; margin-right: 10px; cursor: pointer; }
+.branding-page .branding-logo-controls .btn { margin-top: 6px; min-height: 44px; padding-left: 0; }
+.branding-page .branding-logo-controls .field-help { overflow-wrap: anywhere; }
+.branding-page .branding-color-grid, .branding-page .branding-contact-grid, .branding-page .branding-social-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 18px; }
+.branding-page input[type="color"] { display: block; width: 100%; max-width: 100%; height: 52px; min-height: 52px; padding: 6px; border-radius: 8px; background: #fff; cursor: pointer; }
+.branding-page input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.branding-page input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 4px; }
+.branding-page .branding-contact-note { margin: -15px 0 23px; }
+.branding-page .branding-save-bar { padding: 24px 28px; background: #fff; border: 1px solid #dfe7e2; border-radius: 14px; }
+.branding-page .branding-save-note { font-size: .875rem; line-height: 1.6; color: #65766d; margin: 0 0 15px; }
+.branding-page .branding-save-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.branding-page .branding-save-actions .btn { min-height: 46px; }
+.branding-page #settings-error:empty { display: none; }
+.branding-page #settings-error:not(:empty) { margin: 0 0 15px; }
+.branding-page .branding-preview-panel { position: sticky; top: 24px; min-width: 0; }
+.branding-page .branding-preview-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 13px; font-size: .875rem; color: #65766d; }
+.branding-page .branding-preview-heading svg { width: 18px; height: 18px; }
+.branding-page .branding-preview { border-radius: 14px; overflow: hidden; border: 1px solid #dfe7e2; background: #fff; box-shadow: 0 12px 30px rgb(22 54 38 / 5%); }
+.branding-page .branding-preview-sample { color: #20352c; background: #fff; min-width: 0; }
+.branding-page .branding-preview-header { display: flex; align-items: center; gap: 11px; padding: 20px 18px; border-bottom: 1px solid #e1e8e2; }
+.branding-page .branding-preview-logo { width: 48px; height: 48px; object-fit: contain; flex-shrink: 0; }
+.branding-page .branding-preview-initial { width: 45px; height: 45px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--branding-primary); color: var(--branding-on-primary); border-radius: 50%; font: 400 29px/1 Georgia,serif; }
+.branding-page .branding-preview-name { display: block; min-width: 0; font: 400 20px/1.25 Georgia,serif; overflow-wrap: anywhere; }
+.branding-page .branding-preview-name small { display: block; margin-top: 5px; font: 500 .75rem/1.4 "Segoe UI",system-ui,sans-serif; letter-spacing: .12em; color: #65766d; }
+.branding-page .branding-preview-hero { padding: 25px 18px; background: var(--branding-accent); color: var(--branding-on-accent); }
+.branding-page .branding-preview-hero > p { margin: 0 0 9px; font-size: .6875rem; font-weight: 600; letter-spacing: .08em; }
+.branding-page .branding-preview-hero h3 { margin: 0 0 12px; color: inherit; font: 400 28px/1.1 Georgia,serif; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.branding-page .branding-preview-hero > span { display: block; font-size: .875rem; line-height: 1.65; overflow-wrap: anywhere; }
+.branding-page .branding-preview-content { padding: 23px 18px; }
+.branding-page .branding-preview-content > strong { font: 400 20px/1.25 Georgia,serif; display: block; overflow-wrap: anywhere; }
+.branding-page .branding-preview-product { display: flex; align-items: center; gap: 12px; margin: 20px 0; font-size: .875rem; }
+.branding-page .branding-preview-product > span:last-child { min-width: 0; }
+.branding-page .branding-preview-product small { display: block; font-size: .75rem; line-height: 1.5; color: #65766d; margin-top: 4px; }
+.branding-page .branding-preview-photo { display: block; width: 61px; height: 61px; flex-shrink: 0; background: #eef2ee; border-radius: 7px; }
+.branding-page .branding-preview-contact { display: block; min-height: 44px; width: 100%; padding: 10px 12px; color: var(--branding-on-primary); background: var(--branding-primary); border: 0; border-radius: 7px; font: 500 .875rem/1.4 "Segoe UI",system-ui,sans-serif; opacity: 1; cursor: default; }
+.branding-page .branding-preview-socials { display: flex; gap: 7px 12px; flex-wrap: wrap; margin-top: 18px; font-size: .75rem; color: #65766d; }
+.branding-page .branding-preview-note { color: #65766d; font-size: .875rem; line-height: 1.6; margin: 13px 4px 0; }
+
+@media(max-width:1120px) {
+  .branding-page .branding-columns { grid-template-columns: minmax(0,1fr) 260px; gap: 20px; }
+  .branding-page .branding-card { padding: 23px; }
+  .branding-page .branding-save-bar { padding: 23px; }
+  .branding-page .branding-color-grid, .branding-page .branding-contact-grid, .branding-page .branding-social-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media(max-width:950px) {
+  .branding-page .branding-columns { grid-template-columns: minmax(0,1fr); }
+  .branding-page .branding-preview-panel { position: static; width: 100%; max-width: 420px; margin: 0 auto; }
+  .branding-page .branding-color-grid, .branding-page .branding-contact-grid, .branding-page .branding-social-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:600px) {
+  .branding-page .branding-card, .branding-page .branding-save-bar { padding: 23px 20px; border-radius: 12px; }
+  .branding-page .branding-columns { gap: 24px; }
+  .branding-page .branding-form { gap: 18px; }
+  .branding-page .branding-social-grid, .branding-page .branding-contact-grid { grid-template-columns: minmax(0,1fr); }
+  .branding-page .branding-logo-row { gap: 12px; }
+  .branding-page .branding-logo-preview { width: 70px; height: 70px; flex-basis: 70px; }
+  .branding-page .branding-save-actions { flex-direction: column; }
+  .branding-page .branding-save-actions .btn { width: 100%; }
+}
+@media(max-width:380px) {
+  .branding-page .branding-card, .branding-page .branding-save-bar { padding-inline: 17px; }
+  .branding-page .branding-color-grid { grid-template-columns: minmax(0,1fr); }
+  .branding-page .branding-logo-row { flex-direction: column; }
+  .branding-page .branding-logo-controls { width: 100%; }
+}
+
