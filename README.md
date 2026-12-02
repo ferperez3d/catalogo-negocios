@@ -15,8 +15,9 @@ Web independiente con correo y contraseña, administración desde el celular y c
 - Pasaron 32 comprobaciones de navegador con Supabase simulado, la prueba de validación de imágenes y la compilación de producción. Los datos ficticios nunca se enviaron a Supabase.
 - La publicación pasó 33 comprobaciones reales de lectura: rutas, archivos, encabezados, panel sin sesión y rechazo de la API privada. No se crearon cuentas ni se enviaron correos durante esas comprobaciones. El script está en `tests/live-readonly.mjs`.
 - Publicado en Cloudflare Pages como `mostrador-ferperez3d`. El usuario confirmó haber guardado las direcciones de Auth indicadas abajo.
-- La primera cuenta completó registro, confirmación por correo y acceso al panel. La consulta de lectura verificó una cuenta confirmada; todavía no había negocios ni productos guardados al realizar esa comprobación.
-- Pendientes: guardar el primer negocio y producto real, comprobar su catálogo/WhatsApp y configurar un servicio de correo para clientes. El sitio está publicado, pero la operación con clientes reales todavía no está validada.
+- La primera cuenta completó registro, confirmación por correo y acceso al panel. Su tienda de demostración [Lino & Luz](https://mostrador-ferperez3d.pages.dev/c/lino-y-luz-9c35d0c2728a) tiene identidad completa, logo y portada nuevos, todos los campos del negocio y 12 productos de ejemplo con fotos generadas con IA. La ficha anterior «Firma» ya no está en el catálogo.
+- La tienda renovada pasó 91 comprobaciones públicas: imágenes, enlaces, campos, precios, WhatsApp, móvil/escritorio y redirección del enlace anterior. El correo y las redes de la marca son ejemplos; no se crearon perfiles sociales reales.
+- Pendientes: configurar un servicio de correo para abrir registros a otros clientes y validar la operación con varias cuentas reales. El catálogo de demostración ya se puede ver y administrar.
 
 ## Desarrollo
 
