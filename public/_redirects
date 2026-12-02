@@ -1,5 +1,6 @@
 # Cloudflare Pages uses index.html as the SPA fallback when 404.html is absent.
 # Explicit rewrites to /index.html can trigger canonical redirects to /.
 # Keep client routes (/entrar, /panel, /recuperar and /c/*) in the SPA router.
+/c/tus-regalos-9c35d0c2728a /c/lino-y-luz-9c35d0c2728a 302
 
 
