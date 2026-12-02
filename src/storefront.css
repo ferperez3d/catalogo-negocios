@@ -27,7 +27,7 @@
 .storefront-shell .sf-hero h1{max-width:530px;margin-bottom:16px;font:400 clamp(2.3rem,4vw,3.25rem)/1.1 var(--sf-serif);letter-spacing:-.045em;text-wrap:balance}
 .storefront-shell .sf-hero-description{max-width:490px;font-size:.9375rem;line-height:1.75;opacity:.8;white-space:pre-wrap}
 .storefront-shell .sf-hero-art{overflow:hidden;border-radius:10px}
-.storefront-shell .sf-hero-art img{width:100%;height:260px;object-fit:cover}
+.storefront-shell .sf-hero-art img{width:100%;height:260px;object-fit:contain;object-position:center}
 .storefront-shell .sf-main{padding:34px 36px 42px}
 .storefront-shell .sf-section-heading{margin-bottom:24px}
 .storefront-shell .sf-section-heading h2{font:400 clamp(1.6rem,2.8vw,2rem)/1.2 var(--sf-serif);letter-spacing:-.025em}
@@ -137,7 +137,7 @@
  .storefront-shell .sf-hero{grid-template-columns:1fr;padding-top:26px;padding-bottom:25px;gap:20px}
  .storefront-shell .sf-hero h1{font-size:2rem;max-width:350px;margin-bottom:13px}
  .storefront-shell .sf-hero-description{font-size:.875rem;line-height:1.7}
- .storefront-shell .sf-hero-art img{height:155px;object-position:center 55%}
+ .storefront-shell .sf-hero-art img{height:155px;object-position:center}
  .storefront-shell .sf-main{padding-top:26px;padding-bottom:30px}
  .storefront-shell .sf-section-heading{margin-bottom:20px}
  .storefront-shell .sf-section-heading h2{font-size:1.6rem}

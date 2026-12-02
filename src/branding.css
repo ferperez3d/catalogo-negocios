@@ -20,7 +20,7 @@
 .branding-page .branding-logo-controls .btn { margin-top: 6px; min-height: 44px; padding-left: 0; }
 .branding-page .branding-logo-controls .field-help { overflow-wrap: anywhere; }
 .branding-page .branding-cover-preview { display:flex;align-items:center;justify-content:center;width:100%;max-width:380px;aspect-ratio:16/9;margin-bottom:12px;overflow:hidden;border:1px solid #dfe7e2;border-radius:10px;background:#f5f8f5;color:#65766d;font-size:.875rem; }
-.branding-page .branding-cover-preview img { display:block;width:100%;height:100%;object-fit:cover; }
+.branding-page .branding-cover-preview img { display:block;width:100%;height:100%;object-fit:contain; }
 .branding-page .branding-cover-field .btn { margin-top:6px;padding-left:0; }
 .branding-page .branding-cover-error:empty,.branding-page .branding-cover-status:empty { display:none; }
 .branding-page .branding-color-grid, .branding-page .branding-contact-grid, .branding-page .branding-social-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 18px; }
@@ -48,7 +48,7 @@
 .branding-page .branding-preview-hero > p { margin: 0 0 9px; font-size: .6875rem; font-weight: 600; letter-spacing: .08em; }
 .branding-page .branding-preview-hero h3 { margin: 0 0 12px; color: inherit; font: 400 28px/1.1 Georgia,serif; letter-spacing: -.03em; overflow-wrap: anywhere; }
 .branding-page .branding-preview-hero > span { display: block; font-size: .875rem; line-height: 1.65; overflow-wrap: anywhere; }
-.branding-page .branding-preview-cover { display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:7px;margin-top:18px; }
+.branding-page .branding-preview-cover { display:block;width:100%;aspect-ratio:16/9;object-fit:contain;border-radius:7px;margin-top:18px; }
 .branding-page .branding-preview-content { padding: 23px 18px; }
 .branding-page .branding-preview-content > strong { font: 400 20px/1.25 Georgia,serif; display: block; overflow-wrap: anywhere; }
 .branding-page .branding-preview-product { display: flex; align-items: center; gap: 12px; margin: 20px 0; font-size: .875rem; }
