@@ -12,7 +12,7 @@ Web independiente con acceso por Google y lista de correos aprobados, administra
 - Proyecto Supabase `xmigcrwsttukaqbexkct`: están aplicadas las migraciones inicial y `20261202011628_profile_and_approved_accounts.sql`. No volver a aplicarlas sobre este proyecto. El dueño actual quedó autorizado y registrado como administrador.
 - Las comprobaciones reales de lectura y denegación confirmaron RLS, bucket privado y permisos de la lista de acceso. No crearon cuentas, fixtures ni enviaron correos.
 - La prueba transaccional `tests/security.sql` NO se ejecutó en remoto: su confirmación fue cancelada. Incluye escrituras y borrados de fixtures y no debe usarse en producción ni ejecutarse automáticamente.
-- Pasaron 32 comprobaciones del catálogo con Supabase simulado, 27 de acceso/administración, 37 de identidad y 2 de imágenes, además de la compilación. Esas pruebas no prueban un inicio de sesión real con Google. La revisión pública de esta versión se repetirá después de publicarla.
+- Pasaron 32 comprobaciones del catálogo con Supabase simulado, 27 de acceso/administración, 37 de identidad y 2 de imágenes, además de la compilación. Esas pruebas no prueban un inicio de sesión real con Google. La versión publicada pasó además 33 comprobaciones generales de lectura y 108 de la tienda renovada: doce productos, imágenes, precios, WhatsApp sin referencia interna, regreso al catálogo, horarios, títulos y móvil/escritorio. No se enviaron mensajes ni se modificaron cuentas durante esas revisiones.
 - Publicado en Cloudflare Pages como `mostrador-ferperez3d`. El usuario confirmó haber guardado las direcciones de Auth indicadas abajo.
 - La tienda de demostración [Lino & Luz](https://mostrador-ferperez3d.pages.dev/c/lino-y-luz-9c35d0c2728a) tiene identidad completa, logo, portada y 12 productos con fotos generadas con IA. Las redes apuntan a páginas oficiales de cada plataforma; no se inventaron perfiles de la marca. La ficha y el avatar anteriores no admiten nuevas firmas públicas de lectura.
 - **Pendiente manual:** configurar Google y activar el hook que impide altas de correos no autorizados. Google sigue anunciado como deshabilitado (`external.google=false`). Mientras tanto existe un acceso temporal por contraseña exclusivamente para el administrador actual. No hay formularios de registro ni de recuperación de contraseña.
@@ -71,7 +71,7 @@ Cada negocio tiene sus propios productos, borrador, identidad y WhatsApp. El enl
 
 Límites iniciales: 10 negocios por cuenta; 100 productos por negocio; 6 fotos por producto; 200 archivos por cuenta y 2 MiB por archivo. Las fotos se preparan en el navegador y se guardan en Storage privado. Eliminar u ocultar un producto quita su referencia pública; los archivos sin referencias siguen consumiendo cupo hasta una limpieza posterior. Un enlace firmado ya emitido puede seguir válido hasta 60 segundos.
 
-La última medición registró aproximadamente 3.31 MB en Storage (16 archivos, incluidos dos retirados) y 12.02 MB en la base completa. Las imágenes activas de la demostración suman aproximadamente 3.22 MB. Son medidas de uso, no capacidades contratadas ni promesas de cuántos negocios admite un plan.
+La última medición registró aproximadamente 3.31 MB en Storage (16 archivos, incluidos dos retirados) y 12.17 MB en la base completa. Las imágenes activas de la demostración suman aproximadamente 3.22 MB. Son medidas de uso, no capacidades contratadas ni promesas de cuántos negocios admite un plan.
 
 Detalles del contrato y las políticas: `supabase/config-notes.md`. Las funciones privilegiadas usan `search_path` vacío y validan cuenta y propietario o administrador según corresponda. La RPC pública entrega sólo datos publicados. Un aviso automático del asesor no sustituye la comprobación del comportamiento real.
 
@@ -80,3 +80,4 @@ Detalles del contrato y las políticas: `supabase/config-notes.md`. Las funcione
 La compilación y las pruebas simuladas no prueban la configuración de Google. Después de activar el proveedor y el hook, verificar con correos autorizados: selección de cuenta Google, callback, rechazo de un correo no aprobado, `/accesos` sólo para administradores, cierre de sesión, aislamiento entre dos propietarios, fotos reales, catálogo sin sesión, visibilidad y WhatsApp. Las pruebas de alta deben ser explícitamente autorizadas; no ejecutar fixtures ni enviar correos automáticamente.
 
 El piloto puede empezar en planes gratuitos sujetos a sus límites vigentes. No se han contratado planes de pago, comprado dominios ni importado datos del prototipo local.
+
