@@ -88,7 +88,13 @@
     const businessName = String(settings.name || '').trim() || 'Nuestro catálogo';
     const initial = [...businessName][0]?.toLocaleUpperCase('es') || 'M';
     const photosOf = product => Array.isArray(product.photos) ? product.photos.filter(photo => photo && safeImage(photo.data)) : [];
-    const hash = (value, fallback) => typeof value === 'string' && (value.startsWith('#') || /^\/c\/[a-z0-9-]+(?:#.*)?$/.test(value) || value === '/panel') ? value : fallback;
+    const hash = (value, fallback) => {
+      if (typeof value !== 'string') return fallback;
+      if (value.startsWith('#') || value === '/panel') return value;
+      if (!value.startsWith('/') || value.startsWith('//') || /[\\\u0000-\u0020]/.test(value)) return fallback;
+      const path = value.split(/[?#]/,1)[0];
+      return window.MostradorLinks?.publicRoute(path) ? value : fallback;
+    };
     const storeHash = hash(context.storeHash, '#catalogo');
     const adminHash = hash(context.adminHash, '#administrar');
     const productHref = product => hash(typeof context.productHash === 'function' ? context.productHash(product.id) : '', `#producto/${encodeURIComponent(String(product.id))}`);

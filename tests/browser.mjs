@@ -37,10 +37,11 @@ function session(user) {
   const now = Math.floor(Date.now()/1000), exp=now+3600;
   return {access_token:encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub:user.id,aud:'authenticated',role:'authenticated',email:user.email,iat:now,exp,aal:'aal1',session_id:'33333333-3333-4333-8333-333333333333'})+'.'+Buffer.from('mock-not-a-real-signature').toString('base64url'),token_type:'bearer',expires_in:3600,expires_at:exp,refresh_token:'mock-refresh-'+user.id,user:{id:user.id,aud:'authenticated',role:'authenticated',email:user.email,email_confirmed_at:new Date().toISOString(),created_at:new Date().toISOString(),updated_at:new Date().toISOString(),app_metadata:{provider:'email',providers:['email']},user_metadata:{name:user.name},identities:[]}};
 }
-const businesses = new Map(), media = new Map();
+const businesses = new Map(), media = new Map(), slugClaims = new Map();
+const faults = {slugSave:false};
 function createBusiness(user,name,id = randomUUID()) {
   const row={id,owner_id:user.id,name,slug:'mock-catalog-'+id.slice(0,8),published:true,created_at:new Date().toISOString(),updated_at:new Date().toISOString(),settings_json:settings(name),products_json:[],draft_json:blank()};
-  businesses.set(id,row); return row;
+  businesses.set(id,row); slugClaims.set(row.slug,id); return row;
 }
 const bBusiness = createBusiness(users.b,'Negocio exclusivo de B QA','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 const metadata = row => ({id:row.id,name:row.name,slug:row.slug,published:row.published,createdAt:row.created_at});
@@ -104,6 +105,15 @@ async function mockedContext(browser,label) {
       if(typeof body.p_name!=='string'||!body.p_name.trim())return fail('Completa el nombre.','22023',400);
       return json(metadata(createBusiness(user,body.p_name.trim())));
     }
+    if(url.pathname==='/rest/v1/rpc/set_business_slug') {
+      const row=businesses.get(body.p_business_id);
+      if(!user||row?.owner_id!==user.id)return fail('No encontramos ese negocio.','P0002',404);
+      await pause(200);
+      if(faults.slugSave){faults.slugSave=false;return fail('No pudimos guardar el enlace. Vuelve a intentarlo.','MOCK_FAILURE',503);}
+      if(slugClaims.has(body.p_slug)&&slugClaims.get(body.p_slug)!==row.id)return fail('Ese enlace ya está reservado. Elige otro.','23505',409);
+      slugClaims.set(body.p_slug,row.id);row.slug=body.p_slug;
+      return json(metadata(row));
+    }
     if(url.pathname==='/rest/v1/rpc/save_business_records') {
       const row=businesses.get(body.p_business_id);
       if(!user||row?.owner_id!==user.id)return fail('No encontramos ese negocio.','P0002',404);
@@ -115,8 +125,8 @@ async function mockedContext(browser,label) {
       return json(dto(row));
     }
     if(url.pathname==='/rest/v1/rpc/get_public_catalog') {
-      const row=[...businesses.values()].find(row=>row.slug===body.p_slug&&row.published);
-      return row?json(publicDto(row)):fail('No encontramos ese catálogo.','P0002',404);
+      const row=businesses.get(slugClaims.get(body.p_slug));
+      return row?.published?json(publicDto(row)):fail('No encontramos ese catálogo.','P0002',404);
     }
     const sign='/storage/v1/object/sign/catalog-media';
     if(url.pathname===sign&&method==='POST')return json((body.paths||[]).map(key=>canReadMedia(key,user)?{path:key,error:null,signedURL:'/object/sign/catalog-media/'+key+'?token=mock-token'}:{path:key,error:'Not found',signedURL:null}));
@@ -252,12 +262,44 @@ try {
   await admin.locator('.catalog-card').waitFor();
   check('Recargar recupera producto y marca del mock',await admin.locator('.catalog-card').count()===1&&(await admin.locator('.breadcrumb').innerText()).includes('Barro & Café QA'));
 
+  const legacySlug=row.slug;
+  await admin.getByRole('button',{name:'Mi negocio',exact:true}).click();
+  await admin.locator('#business-public-slug').waitFor();
+  await admin.locator('#business-name').fill('Nombre sin guardar QA');
+  const slugInput=admin.locator('#business-public-slug');
+  const slugButton=admin.locator('[data-action="save-public-link"]');
+  const beforeInvalid=adminMock.log.filter(item=>item.path.endsWith('/set_business_slug')).length;
+  await slugInput.fill('Mi--enlace');await slugButton.click();
+  await admin.locator('#business-slug-error').filter({hasText:'minúsculas'}).waitFor();
+  check('Un enlace inválido se explica sin llamar al servidor',adminMock.log.filter(item=>item.path.endsWith('/set_business_slug')).length===beforeInvalid);
+  await slugInput.fill(bBusiness.slug);await slugButton.click();
+  await admin.locator('#business-slug-error').filter({hasText:'reservado'}).waitFor();
+  check('Un enlace ocupado mantiene el enlace actual y los cambios del perfil',row.slug===legacySlug&&await admin.locator('#business-name').inputValue()==='Nombre sin guardar QA');
+  await slugInput.fill('barro-cafe-enlace-qa');faults.slugSave=true;await slugButton.click();
+  await admin.locator('#business-slug-error').filter({hasText:'Vuelve a intentarlo'}).waitFor();
+  check('Un fallo temporal conserva el enlace escrito para reintentar',row.slug===legacySlug&&await slugInput.inputValue()==='barro-cafe-enlace-qa'&&await admin.locator('#business-name').inputValue()==='Nombre sin guardar QA');
+  const pendingSlug=admin.waitForRequest(request=>new URL(request.url()).pathname==='/rest/v1/rpc/set_business_slug');
+  await slugButton.click();await pendingSlug;
+  check('Durante el guardado se protege el campo del enlace',await slugInput.isDisabled());
+  await admin.locator('#business-slug-status').filter({hasText:'Enlace guardado:'}).waitFor();
+  check('Guardar el enlace actualiza su URL y conserva el perfil sin guardar',row.slug==='barro-cafe-enlace-qa'&&await slugInput.inputValue()===row.slug&&await admin.locator('#business-name').inputValue()==='Nombre sin guardar QA'&&row.name==='Barro & Café QA');
+  const publicCopy=new URL(await admin.locator('[data-action="copy-public-link"]').getAttribute('data-public-url'),base);
+  check('El enlace compartido utiliza el nombre elegido y no incluye el identificador del negocio',publicCopy.pathname==='/barro-cafe-enlace-qa'&&!publicCopy.hash&&!publicCopy.search);
+  const beforeNoop=adminMock.log.filter(item=>item.path.endsWith('/set_business_slug')).length;
+  await slugButton.click();
+  await admin.locator('#business-slug-status').filter({hasText:'Este ya es tu enlace público.'}).waitFor();
+  check('Guardar el mismo enlace no repite la operación',adminMock.log.filter(item=>item.path.endsWith('/set_business_slug')).length===beforeNoop);
+  await noOverflow(admin,'Campo de enlace adaptable a celular');
+  await admin.locator('#business-name').fill('Barro & Café QA');
+  await admin.getByRole('button',{name:'Mi catálogo',exact:true}).click();
+
   const product=row.products_json[0];
   row.products_json.push({...clone(product),id:randomUUID(),name:'HIDDEN_QA_NO_PUBLICAR',visible:false});
   row.draft_json={...blank(),name:'DRAFT_QA_NO_PUBLICAR'};
   const publicMock=await mockedContext(browser,'public'),visitor=await publicMock.context.newPage();
-  await visitor.goto(new URL('/c/'+row.slug,base).href);
+  await visitor.goto(new URL('/c/'+legacySlug+'?qa=legacy',base).href);
   await visitor.locator('.storefront-card').waitFor();
+  check('El enlace anterior adopta el nuevo nombre y conserva la consulta',new URL(visitor.url()).pathname==='/'+row.slug&&new URL(visitor.url()).search==='?qa=legacy');
   check('Visitante sin sesión ve únicamente producto visible',await visitor.locator('.storefront-card').count()===1&&!(await visitor.locator('#app').innerText()).includes('NO_PUBLICAR'));
   check('La portada pública omite el subtítulo de bienvenida retirado',await visitor.locator('.sf-hero .sf-eyebrow').count()===0);
   for(const width of [320,390,1024]) { await visitor.setViewportSize({width,height:950}); await noOverflow(visitor,'Catálogo público adaptable a '+width); }

@@ -1,4 +1,8 @@
 .branding-page { min-width: 0; }
+.branding-page .branding-public-link { display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px; min-width:0; padding:9px 12px; border:1px solid #cbd8ce; border-radius:8px; background:#f7faf7; }
+.branding-page .branding-public-link > span { max-width:100%; overflow-wrap:anywhere; font-size:.875rem; color:#50695a; }
+.branding-page .branding-public-link > input { flex:1 1 150px; min-width:0; width:auto; min-height:40px; padding:6px 8px; }
+.branding-page #business-slug-status:empty,.branding-page #business-slug-error:empty { display:none; }
 .branding-page .branding-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 310px); gap: 28px; align-items: start; }
 .branding-page .branding-form { min-width: 0; display: grid; gap: 22px; }
 .branding-page .branding-card { min-width: 0; background: #fff; border: 1px solid #dfe7e2; border-radius: 14px; padding: 28px; box-shadow: 0 8px 24px rgb(22 54 38 / 3%); }

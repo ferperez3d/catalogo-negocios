@@ -8,13 +8,13 @@ import {fileURLToPath} from 'node:url';
 // data mutations. The only POST allowed is the read-only public-catalog RPC.
 // Optional tools outside Codex: npm install --no-save playwright
 // Run: node tests/live-readonly.mjs
-// Optional LIVE_URL=https://e9032236.mostrador-ferperez3d.pages.dev
+// Optional LIVE_URL=https://mostrador-catalogos.pages.dev
 const require=createRequire(import.meta.url);
 let playwright;
 try { playwright=require('playwright'); }
 catch { playwright=require('C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1130-87-0_26.1130.87.0_x64__3k8sg7r9htsxt/dependencies/node/node_modules/playwright'); }
-const base=new URL(process.env.LIVE_URL||'https://mostrador-ferperez3d.pages.dev');
-const allowedHosts=new Set(['mostrador-ferperez3d.pages.dev','e9032236.mostrador-ferperez3d.pages.dev']);
+const base=new URL(process.env.LIVE_URL||'https://mostrador-catalogos.pages.dev');
+const allowedHosts=new Set(['mostrador-catalogos.pages.dev']);
 assert.ok(base.protocol==='https:'&&allowedHosts.has(base.hostname)&&base.pathname==='/'&&!base.username&&!base.password,'LIVE_URL must name an explicitly allowed Mostrador Pages deployment');
 const projectRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const out=path.join(projectRoot,'tests','screenshots','live');
@@ -55,7 +55,7 @@ async function fetchRead(url,method='GET',headers={}) {
   return response;
 }
 
-for(const pathname of ['/','/entrar','/recuperar','/panel','/c/catalogo-inexistente']) {
+for(const pathname of ['/','/entrar','/recuperar','/panel','/catalogo-inexistente','/c/catalogo-inexistente']) {
   const response=await fetchRead(new URL(pathname,base),'HEAD');
   check('SPA route HEAD '+pathname,response.status===200&&!response.headers.get('location'));
 }

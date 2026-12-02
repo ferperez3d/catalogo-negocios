@@ -1,6 +1,7 @@
 import {createClient} from '@supabase/supabase-js';
 import {safeMedia} from './media.js';
 import {startAuth, accountAccess} from './auth.js';
+import {catalogPath, publicRoute, publicOrigin, slugError, hasAuthCallback, legacyRedirectTarget} from './links.js';
 import './styles.css';
 import './storefront.css';
 import './branding.css';
@@ -12,6 +13,9 @@ const mount = document.getElementById('app');
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const preferredOrigin = publicOrigin(import.meta.env.VITE_PUBLIC_SITE_URL, location.origin);
+window.MostradorPublicOrigin = preferredOrigin;
+window.MostradorLinks = {catalogPath,publicRoute,slugError};
 let client;
 
 function notice(title, message) {
@@ -20,17 +24,23 @@ function notice(title, message) {
   mount.innerHTML = `<main class="cloud-onboarding"><a class="cloud-onboarding-mark" href="/" aria-label="Mostrador">m.</a><h1>${escape(title)}</h1><p role="alert">${escape(message)}</p><a class="cloud-button cloud-primary" href="/entrar">Ir a mi cuenta</a></main>`;
 }
 
-async function boot() {
+async function boot({keepLegacyOrigin = false} = {}) {
+  const redirect = keepLegacyOrigin ? '' : legacyRedirectTarget(location,preferredOrigin);
+  if (redirect) { location.replace(redirect); return; }
   if (!url || !key || !/^https:\/\/[a-z\d-]+\.supabase\.co\/?$/i.test(url)) {
     notice('Estamos preparando este Mostrador.', 'La conexión todavía no está configurada. Vuelve en un momento.');
     return;
   }
-  client = createClient(url, key, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce'}});
+  if (!client) client = createClient(url, key, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce'}});
   window.MostradorSupabase = client;
   window.MostradorSafeMedia = value => safeMedia(value, new URL(url).origin);
   const path = location.pathname.replace(/\/$/, '') || '/';
-  const publicMatch = /^\/c\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(path);
-  const auth = startAuth({client, url, key, onSession: () => location.replace('/panel')});
+  const publicMatch = publicRoute(path);
+  const legacyCallback = location.hostname === 'mostrador-ferperez3d.pages.dev' && hasAuthCallback(location.search,location.hash);
+  const auth = startAuth({client, url, key, onSession: () => {
+    if (legacyCallback) { auth.destroy(); history.replaceState(history.state,'','/panel'); return boot({keepLegacyOrigin:true}); }
+    location.replace('/panel');
+  }});
   if (auth.handled) { await auth.ready; return; }
   if (path === '/') {
     mount.innerHTML = `<main class="cloud-onboarding"><span class="cloud-onboarding-mark" aria-hidden="true">m.</span><p class="cloud-eyebrow">MOSTRADOR</p><h1>Un lugar para lo que haces.</h1><p>Tus productos, tu marca y un enlace para compartir. Prepara tu catálogo desde el celular y conversa con tus clientes por WhatsApp.</p><a class="cloud-button cloud-primary" href="/entrar">Entrar a mi negocio</a><p class="cloud-landing-note">Acceso para negocios autorizados. Cada cuenta tiene su propio catálogo.</p></main>`;
@@ -53,7 +63,7 @@ async function boot() {
     }
     if (path === '/accesos') { const {startAccessAdmin} = await import('./access-admin.js'); await startAccessAdmin({client,access,mount}); return; }
   }
-  window.MOSTRADOR_CLOUD = {mode: publicMatch ? 'public' : 'admin', slug: publicMatch?.[1]};
+  window.MOSTRADOR_CLOUD = {mode: publicMatch ? 'public' : 'admin', slug: publicMatch?.slug};
   await import('./cloud.js');
   await import('./storefront.js');
   await import('./branding.js');
@@ -67,7 +77,7 @@ document.addEventListener('click', async event => {
     const href = button.dataset.publicUrl || window.MostradorCloud?.publicHref(document.querySelector('#business-switcher')?.value);
     if (!href) return;
     try {
-      await navigator.clipboard.writeText(new URL(href, location.origin).href);
+      await navigator.clipboard.writeText(new URL(href, preferredOrigin).href);
       button.textContent = 'Enlace copiado';
     } catch (_) {
       const toast = document.getElementById('toast');

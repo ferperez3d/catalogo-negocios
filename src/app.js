@@ -29,6 +29,7 @@
   let autosaveTimer, toastTimer, draftRevision = 0, savedRevision = 0, refreshRevision = 0, routeRevision = 0, pendingDraftSave = null, closeActiveDialog = null;
   const brandingDrafts = new Map();
   const brandingDirty = new Set();
+  const slugDrafts = new Map(), slugFeedback = new Map();
   let catalogRefreshInFlight = false;
   let catalogChannel;
   try { catalogChannel = new BroadcastChannel('mostrador-cloud-catalog-v1'); } catch (_) { /* A visible catalog also refreshes periodically. */ }
@@ -40,7 +41,7 @@
 
   const routeHashes = {editor: '#administrar', catalog: '#productos', settings: '#negocio', store: '#catalogo'};
   const businessHash = (view, id = state.businessId) => `${routeHashes[view]}${id ? '/' + encodeURIComponent(id) : ''}`;
-  const productHash = id => publicMode ? cloud.productHref(state.businessId, id) : `#producto/${encodeURIComponent(state.businessId)}/${encodeURIComponent(id)}`;
+  const productHash = id => publicMode ? cloud.publicHref(state.businessId) + location.search + `#producto/${encodeURIComponent(state.businessId)}/${encodeURIComponent(id)}` : `#producto/${encodeURIComponent(state.businessId)}/${encodeURIComponent(id)}`;
   function rememberRoute(replace = false) {
     const hash = state.view === 'store' && state.selectedId ? `#producto/${encodeURIComponent(state.businessId)}/${encodeURIComponent(state.selectedId)}` : businessHash(publicMode ? 'store' : state.view);
     if (location.hash !== hash) history[replace ? 'replaceState' : 'pushState'](null, '', hash);
@@ -204,6 +205,43 @@
     if (!brandingDrafts.has(state.businessId)) brandingDrafts.set(state.businessId, clone(state.settings));
     return brandingDrafts.get(state.businessId);
   }
+  function publicLinkModel() {
+    const business = cloud.getBusiness(state.businessId);
+    if (!business) return null;
+    if (!slugDrafts.has(business.id)) slugDrafts.set(business.id,business.slug);
+    return {prefix:(window.MostradorPublicOrigin || location.origin)+'/',slug:slugDrafts.get(business.id),busy:state.busy,...slugFeedback.get(business.id)};
+  }
+  function showSlugFeedback() {
+    const feedback = slugFeedback.get(state.businessId) || {};
+    const input = $('#business-public-slug');
+    if ($('#business-slug-error')) $('#business-slug-error').textContent = feedback.error || '';
+    if ($('#business-slug-status')) $('#business-slug-status').textContent = feedback.status || '';
+    if (input) { if (feedback.error) input.setAttribute('aria-invalid','true'); else input.removeAttribute('aria-invalid'); }
+  }
+  function captureSlug(input) {
+    slugDrafts.set(state.businessId,input.value); slugFeedback.delete(state.businessId); showSlugFeedback();
+  }
+  async function savePublicLink() {
+    if (publicMode || state.busy || state.photoBusy || state.catalogBusy || state.switching) return;
+    const input = $('#business-public-slug'); if (!input) return;
+    const id = state.businessId, slug = input.value;
+    slugDrafts.set(id,slug);
+    const invalid = window.MostradorLinks.slugError(slug);
+    if (invalid) { slugFeedback.set(id,{error:invalid}); showSlugFeedback(); input.focus(); return; }
+    if (cloud.getBusiness(id)?.slug === slug) { slugFeedback.set(id,{status:'Este ya es tu enlace público.'}); showSlugFeedback(); return; }
+    slugFeedback.set(id,{status:'Guardando enlace…'}); showSlugFeedback();
+    state.busy = true; syncCatalogControls();
+    try {
+      const business = await cloud.setBusinessSlug(id,slug);
+      if (window.MostradorAuthLeaving) return;
+      state.businesses = state.businesses.map(item=>item.id===id?business:item);
+      slugDrafts.set(id,business.slug); input.value=business.slug;
+      slugFeedback.set(id,{status:'Enlace guardado: '+cloud.publicUrl(id)});
+      const account = $('.cloud-account'); if (account) account.outerHTML = cloud.renderAccount(state.user);
+      announceCatalogChange(id);
+    } catch (error) { if (!window.MostradorAuthLeaving) slugFeedback.set(id,{error:storageMessage(error)}); }
+    finally { state.busy = false; if (!window.MostradorAuthLeaving) {syncCatalogControls();showSlugFeedback();} }
+  }
   function captureBranding(form) {
     const draft = brandingDraft();
     Object.assign(draft, window.MostradorBranding.captureDraft(form, draft));
@@ -247,7 +285,7 @@
     return `<div class="field"><label for="${name}">${label}</label><textarea id="${name}" name="${name}" rows="${name === 'description' ? 4 : 3}" maxlength="${max}" placeholder="${escape(placeholder)}">${escape(state.draft[name])}</textarea></div>`;
   }
   function syncCatalogControls() {
-    document.querySelectorAll('.catalog-page button, .nav-btn, #business-switcher, [data-action="add-business"], #settings-form button[type="submit"]').forEach(button => { button.disabled = state.catalogBusy || state.busy || state.photoBusy || state.switching; });
+    document.querySelectorAll('.catalog-page button, .nav-btn, #business-switcher, #business-public-slug, [data-action="add-business"], [data-action="save-public-link"], #settings-form button[type="submit"]').forEach(button => { button.disabled = state.catalogBusy || state.busy || state.photoBusy || state.switching; });
     const productForm = $('#product-form'), settingsForm = $('#settings-form');
     if (productForm) productForm.inert = state.busy || state.switching;
     if (settingsForm) settingsForm.inert = state.busy || state.switching;
@@ -262,7 +300,7 @@
     if (!publicMode && !state.businesses.length) { $('#app').innerHTML = `${state.user ? cloud.renderAccount(state.user) : ''}${cloud.renderNoBusinesses(state.user)}`; $('#app').setAttribute('aria-busy','false'); return; }
     if (state.routeError) { $('#app').innerHTML = `<div class="storefront-shell"><main class="sf-empty"><h1>Este negocio no está disponible.</h1><p>Revisa el enlace o vuelve a intentarlo.</p><a class="sf-button" href="${publicMode ? '/' : escape(businessHash('editor', state.activeBusinessId))}">${publicMode ? 'Ir al inicio' : 'Volver al formulario'}</a></main></div>`; $('#app').setAttribute('aria-busy','false'); return; }
     if (state.view === 'store' && window.MostradorStorefront) {
-      $('#app').innerHTML = window.MostradorStorefront.render({products: state.products, settings: state.settings, selectedId: state.selectedId, photoIndex: state.photoIndex, formatPrice: priceLabel, formatAvailability: availability, contactHref: whatsappUrl, escape, icon, publicMode, publicUrl: cloud.publicHref(state.businessId), storeHash: publicMode ? cloud.publicHref(state.businessId) + businessHash('store') : businessHash('store'), productHash, adminHash: publicMode ? '/panel' : businessHash('editor')});
+      $('#app').innerHTML = window.MostradorStorefront.render({products: state.products, settings: state.settings, selectedId: state.selectedId, photoIndex: state.photoIndex, formatPrice: priceLabel, formatAvailability: availability, contactHref: whatsappUrl, escape, icon, publicMode, publicUrl: cloud.publicUrl(state.businessId), storeHash: publicMode ? cloud.publicHref(state.businessId) + location.search + businessHash('store') : businessHash('store'), productHash, adminHash: publicMode ? '/panel' : businessHash('editor')});
       if (state.storageError) { const warning = document.createElement('p'); warning.className = 'notice'; warning.setAttribute('role','alert'); warning.textContent = state.storageError; $('#app').prepend(warning); }
       $('#app').setAttribute('aria-busy', 'false');
       return;
@@ -296,7 +334,7 @@
     return `<div class="form-section"><div class="section-heading"><h2>Todo listo para revisar</h2><p class="muted">Comprueba tu ficha antes de guardarla.</p></div><div class="review-summary"><div class="review-line"><span>Publicación</span><strong>${p.kind === 'service' ? 'Servicio' : 'Producto'}</strong></div><div class="review-line"><span>Nombre</span><strong>${escape(p.name)}</strong></div><div class="review-line"><span>Precio</span><strong>${escape(priceLabel(p))}</strong></div><div class="review-line"><span>Fotos</span><strong>${p.photos.length} ${p.photos.length === 1 ? 'foto' : 'fotos'}</strong></div><div class="review-line"><span>Disponibilidad</span><strong>${availability(p)}</strong></div></div><label class="check-label"><input type="checkbox" name="visible" ${p.visible ? 'checked' : ''}><span><strong>Mostrar en mi catálogo</strong><small>Puedes ocultarlo o editarlo cuando quieras.</small></span></label><div class="notice info">${icon('info')}<span>Al guardar, tu publicación aparecerá en el catálogo público si está marcada como visible. Tus cambios se guardan en la cuenta de este negocio.</span></div>${!state.settings.whatsapp ? '<p class="field-help">Agrega tu número en “Mi negocio” para que tus clientes puedan abrir el chat de WhatsApp desde esta publicación.</p>' : ''}<button class="btn btn-ghost" type="button" data-action="edit-essential">${icon('edit')} Editar fotos y nombre</button></div>`;
   }
   function whatsappUrl(p) {
-    const href = p.id ? cloud.productHref(state.businessId, p.id) : '';
+    const href = p.id ? cloud.publicUrl(state.businessId, p.id) : '';
     const text = `Hola, me interesa ${p.kind === 'service' ? 'este servicio' : 'este producto'} de ${state.settings.name}: ${p.name}.\n${p.priceType === 'quote' ? 'Quisiera una cotización.' : `Vi el precio ${priceLabel(p)} MXN y quisiera más información.`}${p.measurements ? `\n${p.kind === 'service' ? 'Duración o alcance' : 'Medidas'}: ${p.measurements}.` : ''}${href ? `\nVer producto: ${new URL(href, location.origin).href}` : ''}`;
     return `https://wa.me/${state.settings.whatsapp}?text=${encodeURIComponent(text)}`;
   }
@@ -310,7 +348,7 @@
     return `<div class="catalog-page"><div class="page-heading"><div><p class="eyebrow">${store ? 'UNA VITRINA PARA LO QUE HACES' : 'TODO EN SU LUGAR'}</p><h1>${store ? escape(state.settings.name) : 'Tu catálogo, a tu manera.'}</h1><p class="muted">${store ? 'Vista del catálogo que estás preparando.' : 'Cada cambio que guardes se refleja en la página de tu negocio.'}</p>${store ? '' : '<div class="heading-actions"><a class="btn btn-secondary" href="#catalogo">Ver página del negocio</a></div>'}</div>${store ? '' : `<button class="btn btn-primary" data-action="add-new">${icon('plus')} Agregar producto o servicio</button>`}</div>${store ? '<div class="notice info">Esta es la vista de tu catálogo. El contacto por WhatsApp usa el número que configuraste para este negocio.</div>' : ''}<div class="catalog-toolbar"><div class="type-switch" role="group" aria-label="Filtrar catálogo">${[['all','Todo'],['product','Productos'],['service','Servicios']].map(([value,label]) => `<button class="seg-btn${state.filter === value ? ' active' : ''}" data-filter="${value}" aria-pressed="${state.filter === value}">${label}</button>`).join('')}</div><label class="sr-only" for="catalog-search">Buscar en el catálogo</label><input id="catalog-search" type="search" placeholder="Buscar en tu catálogo" value="${escape(state.query)}"><span class="count-badge">${products.length}</span></div><div id="catalog-results">${products.length ? `<div class="catalog-grid">${products.map(p => store ? `<div>${previewCard(p, false)}${p.photos.length > 1 ? `<div class="photo-grid gallery">${p.photos.slice(1).map(photo => `<div class="photo-tile"><img src="${photo.data}" alt="${escape(p.name)}" loading="lazy"></div>`).join('')}</div>` : ''}</div>` : `<article class="catalog-card"><div class="catalog-image"><img src="${p.photos[0]?.data || ''}" alt="${escape(p.name)}" loading="lazy"><span class="status-badge">${p.visible ? 'Visible' : 'Oculto'}</span></div><div class="catalog-content"><span class="field-help">${p.kind === 'service' ? 'Servicio' : 'Producto'}${p.category ? ' · ' + escape(p.category) : ''}</span><h2>${escape(p.name)}</h2><p class="product-price">${escape(priceLabel(p))}</p><p class="field-help">${availability(p)}</p><div class="catalog-card-actions"><button class="btn btn-secondary" data-edit="${p.id}">${icon('edit')} Editar</button><button class="btn btn-ghost" data-toggle="${p.id}">${p.visible ? 'Ocultar' : 'Mostrar'}</button><button class="btn btn-ghost" data-delete="${p.id}" aria-label="Eliminar ${escape(p.name)}">${icon('trash')}</button></div></div></article>`).join('')}</div>` : `<div class="empty-state"><span class="empty-icon">${icon('shop')}</span><h2>${state.query || state.filter !== 'all' ? 'No encontramos coincidencias' : store ? 'Tu vitrina está por estrenarse' : 'Algo bueno está por empezar'}</h2><p class="muted">${state.query || state.filter !== 'all' ? 'Prueba otra búsqueda o cambia el filtro.' : store ? 'Guarda un producto y márcalo como visible para verlo aquí.' : 'Agrega tu primer producto o servicio. Nosotros te guiamos.'}</p><button class="btn btn-primary" data-action="add-new">${icon('plus')} Agregar al catálogo</button></div>`}</div></div>`;
   }
   function settingsView() {
-    if (window.MostradorBranding) return window.MostradorBranding.render(brandingDraft(), {icon, escape});
+    if (window.MostradorBranding) return window.MostradorBranding.render(brandingDraft(), {icon, escape, publicLink:publicLinkModel()});
     return '<div class="notice" role="alert">No pudimos abrir las opciones de tu negocio. Recarga la página.</div>';
   }
   function validate(step) {
@@ -436,6 +474,7 @@
     if (publicMode || window.MostradorAuthLeaving) return;
     const el = event.target;
     if (state.switching || state.busy) return;
+    if (el.id === 'business-public-slug') { captureSlug(el); return; }
     if (el.closest('#settings-form') && el.type !== 'file') { captureBranding(el.closest('form')); return; }
     if (el.id === 'catalog-search') { const position = el.selectionStart; state.query = el.value; $('#catalog-results').innerHTML = new DOMParser().parseFromString(catalogView(state.view === 'store'), 'text/html').querySelector('#catalog-results').innerHTML; $('.count-badge').textContent = state.products.filter(p => (state.view !== 'store' || p.visible) && (state.filter === 'all' || p.kind === state.filter) && `${p.name} ${p.description} ${p.category}`.toLocaleLowerCase().includes(state.query.toLocaleLowerCase())).length; syncCatalogControls(); el.setSelectionRange(position, position); return; }
     if (!el.closest('#product-form') || !el.name || ['priceType','visible'].includes(el.name) || el.type === 'file') return;
@@ -443,10 +482,14 @@
     if (state.errors[el.name]) { delete state.errors[el.name]; el.classList.remove('field-invalid'); el.removeAttribute('aria-invalid'); $(`#${el.name}-error`)?.remove(); }
     queueDraft(); const preview = $('#live-preview'); if (preview) preview.innerHTML = previewCard(state.draft);
   });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target.id === 'business-public-slug') { event.preventDefault(); void savePublicLink(); }
+  });
   document.addEventListener('change', async event => {
     if (publicMode || window.MostradorAuthLeaving) return;
     const el = event.target;
     if (state.switching || state.busy) return;
+    if (el.id === 'business-public-slug') { captureSlug(el); return; }
     if (el.id === 'business-switcher') {
       if (state.busy || state.photoBusy || state.catalogBusy || state.switching) { el.value = state.businessId; return; }
       location.hash = businessHash(state.view === 'store' ? 'settings' : state.view, el.value); return;
@@ -484,6 +527,7 @@
     if (!el || el.disabled || state.busy || state.photoBusy || state.catalogBusy || state.switching) return;
     if (el.dataset.storePhoto !== undefined) { state.photoIndex = Number(el.dataset.storePhoto); render(); $(`[data-store-photo="${state.photoIndex}"]`)?.focus({preventScroll:true}); return; }
     if (publicMode) return;
+    if (el.dataset.action === 'save-public-link') { await savePublicLink(); return; }
     if (el.dataset.action === 'add-business') { showBusinessDialog(); return; }
     if (el.dataset.action === 'remove-logo' || el.dataset.action === 'remove-cover') { brandingDraft()[el.dataset.action === 'remove-cover' ? 'cover' : 'logo'] = ''; brandingDirty.add(state.businessId); render(); return; }
     if (el.dataset.nav) { state.view = el.dataset.nav; state.selectedId = null; state.photoIndex = 0; state.errors = {}; state.query = ''; state.filter = 'all'; rememberRoute(); render(); focusHeading(); return; }

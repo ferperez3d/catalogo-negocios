@@ -30,6 +30,7 @@
     if (status === 404 || ['PGRST116', 'P0002'].includes(code)) return cloudError(mode === 'public' ? 'Este catálogo no está disponible.' : 'No encontramos este negocio.', 404, code);
     if (status === 413) return cloudError('La imagen supera el máximo de 2 MB. Cárgala con un tamaño menor.', 413, code);
     if (status === 429) return cloudError('Hay varias actualizaciones en proceso. Espera un momento y vuelve a intentarlo.', 429, code);
+    if (code === '23505') return cloudError('Ese enlace ya está reservado. Elige otro.',409,code);
     const message = String(error?.message || '');
     if (/fetch|network|conex|failed to/i.test(message)) return cloudError('No pudimos conectar. Tus datos siguen en el formulario; revisa tu conexión y vuelve a intentarlo.', status, code);
     if (['P0001', '22023'].includes(code) && message && !/[<>]/.test(message)) return cloudError(message, 400, code);
@@ -153,7 +154,12 @@
         if (started !== revision || publicRequest !== pending) return loadPublic();
         if (!data?.business?.id) throw cloudError('Este catálogo no está disponible.', 404);
         const snapshot = {business: metadata(data.business), settings: clone(data.settings), products: clone((Array.isArray(data.products) ? data.products : []).filter(product => product?.visible === true))};
-        businesses = [snapshot.business]; return snapshot;
+        businesses = [snapshot.business];
+        const canonical = window.MostradorLinks?.catalogPath(snapshot.business.slug);
+        if (!canonical) throw cloudError('Este catálogo no está disponible.',404);
+        config.slug = snapshot.business.slug;
+        if (location.pathname !== canonical) history.replaceState(history.state,'',canonical + location.search + location.hash);
+        return snapshot;
       }).catch(error => { if (publicRequest === pending) publicRequest = null; throw error; });
       publicRequest = pending;
     }
@@ -279,6 +285,26 @@
     if (!business) throw cloudError('No pudimos confirmar el nuevo negocio. Recarga antes de volver a intentarlo.');
     replaceBusiness(business); revision++; indexRequest = null; setActive(business.id); return clone(business);
   }
+  async function setBusinessSlug(businessId, slug) {
+    if (mode === 'public') throw cloudError('Inicia sesión para cambiar el enlace.',403,'42501');
+    if (!initialized) await init();
+    if (!user || !businesses.some(business => business.id === businessId)) throw cloudError('No tienes permiso para cambiar el enlace de este negocio.',403,'42501');
+    const invalid = window.MostradorLinks?.slugError(slug);
+    if (invalid) throw cloudError(invalid,400,'22023');
+    const owner = user.id, generation = accountRevision;
+    const previous = writeQueues.get(businessId) || Promise.resolve();
+    const pending = previous.catch(() => {}).then(async () => {
+      if (generation !== accountRevision || owner !== user?.id) throw cloudError('La cuenta cambió. Vuelve a abrir tu negocio.',401);
+      const data = await result(client().rpc('set_business_slug',{p_business_id:businessId,p_slug:slug}),'No pudimos guardar el enlace. Vuelve a intentarlo.');
+      if (generation !== accountRevision || owner !== user?.id) throw cloudError('La cuenta cambió. Vuelve a abrir tu negocio.',401);
+      const business = metadata(data);
+      if (!business || business.id !== businessId || business.slug !== slug) throw cloudError('No pudimos confirmar el nuevo enlace. Recarga antes de volver a intentarlo.');
+      replaceBusiness(business); snapshots.delete(businessId); revision++; indexRequest = null;
+      return clone(business);
+    });
+    writeQueues.set(businessId,pending);
+    try { return await pending; } finally { if (writeQueues.get(businessId) === pending) writeQueues.delete(businessId); }
+  }
   function refresh() { revision++; snapshots.clear(); indexRequest = null; publicRequest = null; }
   function reset() {
     accountRevision++; refresh(); user = null; businesses = []; initialized = false; initialization = null; activePreference = null;
@@ -286,17 +312,18 @@
   }
   function getBusiness(id) { return clone(businesses.find(business => business.id === id) || null); }
   function mediaIdentity(value) { return typeof value === 'string' ? displayReferences.get(value) || value : value; }
-  function publicHref(id) { const business = getBusiness(id); return business?.slug ? '/c/' + encodeURIComponent(business.slug) : ''; }
+  function publicHref(id) { const business = getBusiness(id); return business?.slug ? window.MostradorLinks?.catalogPath(business.slug) || '' : ''; }
   function productHref(id, productId) { const href = publicHref(id); return href ? href + '#producto/' + encodeURIComponent(id) + '/' + encodeURIComponent(productId) : ''; }
+  function publicUrl(id, productId) { const href = productId ? productHref(id,productId) : publicHref(id); return href ? new URL(href,window.MostradorPublicOrigin || location.origin).href : ''; }
   function renderAccount(account = user) {
     if (!account) return `<div class="cloud-account cloud-account-guest"><p>Un lugar para mostrar lo que haces.</p><a class="cloud-button cloud-primary" href="/panel">Iniciar sesión</a></div>`;
-    const name = account.name || account.email || 'Tu cuenta', href = publicHref(activeBusinessId());
+    const name = account.name || account.email || 'Tu cuenta', href = publicUrl(activeBusinessId());
     return `<div class="cloud-account"><div class="cloud-account-person"><span class="cloud-avatar" aria-hidden="true">${escape([...name][0]?.toLocaleUpperCase('es') || 'M')}</span><div class="cloud-account-identity"><strong>${escape(name)}</strong>${account.email ? `<span>${escape(account.email)}</span>` : ''}</div></div><nav class="cloud-account-actions" aria-label="Tu cuenta"><a href="/panel">Mis negocios</a>${window.MostradorAccess?.isAdmin ? '<a href="/accesos">Correos autorizados</a>' : ''}${href ? `<a class="cloud-public-link" data-public-link href="${escape(href)}" target="_blank" rel="noopener noreferrer">Ver catálogo público</a><button class="cloud-button" type="button" data-action="copy-public-link" data-public-url="${escape(href)}">Copiar enlace público</button>` : ''}<button class="cloud-button cloud-signout" type="button" data-action="logout">Cerrar sesión</button></nav></div>`;
   }
   function renderNoBusinesses(account = user) {
     if (!account) return `<section class="cloud-onboarding"><span class="cloud-onboarding-mark" aria-hidden="true">m.</span><p class="cloud-eyebrow">MOSTRADOR</p><h1>Un lugar para tu negocio.</h1><p>Crea tu catálogo, muestra lo que haces y recibe consultas por WhatsApp.</p><a class="cloud-button cloud-primary" href="/panel">Iniciar sesión</a></section>`;
     return `<section class="cloud-onboarding"><span class="cloud-onboarding-mark" aria-hidden="true">m.</span><p class="cloud-eyebrow">TU PRIMER NEGOCIO</p><h1>Empieza por ponerle nombre.</h1><p>Después podrás agregar tu logo, tus productos o servicios y el WhatsApp donde quieres recibir consultas.</p><form id="create-first-business" class="cloud-first-business"><label for="first-business-name">Nombre del negocio</label><input id="first-business-name" name="name" maxlength="100" autocomplete="organization" placeholder="Así conocerán tu negocio" required><p class="cloud-form-error" id="first-business-error" role="alert"></p><button class="cloud-button cloud-primary" type="submit">Crear mi negocio</button></form></section>`;
   }
-  window.MostradorCloud = {mode, init, read, write, refresh, reset, createBusiness, getBusiness, mediaIdentity, publicHref, productHref, renderAccount, renderNoBusinesses};
+  window.MostradorCloud = {mode, init, read, write, refresh, reset, createBusiness, setBusinessSlug, getBusiness, mediaIdentity, publicHref, productHref, publicUrl, renderAccount, renderNoBusinesses};
 })();
 
