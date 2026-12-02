@@ -29,6 +29,7 @@
   let autosaveTimer, toastTimer, draftRevision = 0, savedRevision = 0, refreshRevision = 0, routeRevision = 0, pendingDraftSave = null, closeActiveDialog = null;
   const brandingDrafts = new Map();
   const brandingDirty = new Set();
+  let catalogRefreshInFlight = false;
   let catalogChannel;
   try { catalogChannel = new BroadcastChannel('mostrador-cloud-catalog-v1'); } catch (_) { /* A visible catalog also refreshes periodically. */ }
   const state = {view: publicMode ? 'store' : 'editor', step: 1, draft: blank(), products: [], settings: defaultSettings(), user: null, businesses: [], businessId: null, activeBusinessId: null, routeError: false, switching: false, selectedId: null, photoIndex: 0, ready: false, errors: {}, busy: false, photoBusy: false, catalogBusy: false, query: '', filter: 'all', storageError: '', draftStatus: ''};
@@ -92,24 +93,50 @@
   function announceCatalogChange(businessId = state.businessId) {
     catalogChannel?.postMessage({type: 'catalog-updated', businessId});
   }
+  function catalogContents(products, settings, businesses) {
+    const identity = value => cloud.mediaIdentity?.(value) ?? value;
+    return JSON.stringify([
+      products.map(product => ({...product, photos: product.photos?.map(photo => ({...photo, data: identity(photo.data)}))})),
+      {...settings, logo: identity(settings.logo), cover: identity(settings.cover)},
+      businesses
+    ]);
+  }
+  function refreshUnloadedImages(products, settings) {
+    const fresh = new Map();
+    const add = value => { if (value) fresh.set(cloud.mediaIdentity?.(value) ?? value, value); };
+    add(settings.logo); add(settings.cover);
+    products.forEach(product => product.photos?.forEach(photo => add(photo.data)));
+    document.querySelectorAll('.storefront-shell img,.catalog-image img').forEach(image => {
+      const source = image.getAttribute('src');
+      const latest = fresh.get(cloud.mediaIdentity?.(source) ?? source);
+      // Keep already displayed pixels; refresh lazy or failed requests without
+      // replacing the page when only an image authorization URL has changed.
+      if (latest && latest !== source && (!image.complete || image.naturalWidth === 0)) image.src = latest;
+    });
+  }
   async function refreshCatalog() {
-    if (window.MostradorAuthLeaving || !cloud || !state.ready || !state.businessId || document.visibilityState !== 'visible' || state.busy || state.photoBusy || state.catalogBusy || state.switching || state.routeError) return;
+    if (catalogRefreshInFlight || window.MostradorAuthLeaving || !cloud || !state.ready || !state.businessId || document.visibilityState !== 'visible' || state.busy || state.photoBusy || state.catalogBusy || state.switching || state.routeError) return;
+    catalogRefreshInFlight = true;
     const revision = ++refreshRevision;
     const businessId = state.businessId;
     try {
       cloud.refresh();
       const [products, settings, businesses] = await Promise.all([read('products', businessId), read('settings', businessId), read('businesses')]);
-      if (revision !== refreshRevision || state.businessId !== businessId) return;
+      if (window.MostradorAuthLeaving || revision !== refreshRevision || state.businessId !== businessId) return;
       const nextProducts = products || [];
       const nextSettings = brandingDirty.has(businessId) ? state.settings : {...state.settings, ...settings};
       const nextBusinesses = businesses || state.businesses;
-      const changed = JSON.stringify([state.products, state.settings, state.businesses]) !== JSON.stringify([nextProducts, nextSettings, nextBusinesses]);
+      const changed = catalogContents(state.products, state.settings, state.businesses) !== catalogContents(nextProducts, nextSettings, nextBusinesses);
       state.products = nextProducts;
       state.settings = nextSettings;
       state.businesses = nextBusinesses;
       if (!brandingDirty.has(businessId)) brandingDrafts.delete(businessId);
-      if (changed && (state.view === 'store' || state.view === 'catalog')) render();
-    } catch (error) { if (state.view === 'store') toast(error.message || 'No pudimos actualizar el catálogo. Vuelve a intentarlo.', true); }
+      if (state.view === 'store' || state.view === 'catalog') {
+        if (changed) render();
+        else refreshUnloadedImages(nextProducts, nextSettings);
+      }
+    } catch (error) { if (!window.MostradorAuthLeaving && state.view === 'store') toast(error.message || 'No pudimos actualizar el catálogo. Vuelve a intentarlo.', true); }
+    finally { catalogRefreshInFlight = false; }
   }
   if (catalogChannel) catalogChannel.onmessage = event => { if (event.data?.type === 'catalog-updated') refreshCatalog(); };
   window.addEventListener('focus', refreshCatalog);

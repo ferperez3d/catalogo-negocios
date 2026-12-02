@@ -285,6 +285,7 @@
     signatures.clear(); displayReferences.clear(); uploads.clear(); writeQueues.clear();
   }
   function getBusiness(id) { return clone(businesses.find(business => business.id === id) || null); }
+  function mediaIdentity(value) { return typeof value === 'string' ? displayReferences.get(value) || value : value; }
   function publicHref(id) { const business = getBusiness(id); return business?.slug ? '/c/' + encodeURIComponent(business.slug) : ''; }
   function productHref(id, productId) { const href = publicHref(id); return href ? href + '#producto/' + encodeURIComponent(id) + '/' + encodeURIComponent(productId) : ''; }
   function renderAccount(account = user) {
@@ -296,6 +297,6 @@
     if (!account) return `<section class="cloud-onboarding"><span class="cloud-onboarding-mark" aria-hidden="true">m.</span><p class="cloud-eyebrow">MOSTRADOR</p><h1>Un lugar para tu negocio.</h1><p>Crea tu catálogo, muestra lo que haces y recibe consultas por WhatsApp.</p><a class="cloud-button cloud-primary" href="/panel">Iniciar sesión</a></section>`;
     return `<section class="cloud-onboarding"><span class="cloud-onboarding-mark" aria-hidden="true">m.</span><p class="cloud-eyebrow">TU PRIMER NEGOCIO</p><h1>Empieza por ponerle nombre.</h1><p>Después podrás agregar tu logo, tus productos o servicios y el WhatsApp donde quieres recibir consultas.</p><form id="create-first-business" class="cloud-first-business"><label for="first-business-name">Nombre del negocio</label><input id="first-business-name" name="name" maxlength="100" autocomplete="organization" placeholder="Así conocerán tu negocio" required><p class="cloud-form-error" id="first-business-error" role="alert"></p><button class="cloud-button cloud-primary" type="submit">Crear mi negocio</button></form></section>`;
   }
-  window.MostradorCloud = {mode, init, read, write, refresh, reset, createBusiness, getBusiness, publicHref, productHref, renderAccount, renderNoBusinesses};
+  window.MostradorCloud = {mode, init, read, write, refresh, reset, createBusiness, getBusiness, mediaIdentity, publicHref, productHref, renderAccount, renderNoBusinesses};
 })();
 
