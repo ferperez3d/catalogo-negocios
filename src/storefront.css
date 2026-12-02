@@ -7,6 +7,7 @@
 .storefront-shell img{display:block;max-width:100%}
 .storefront-shell svg{width:20px;height:20px;flex-shrink:0}
 .storefront-shell :focus-visible{outline:3px solid var(--sf-link);outline-offset:4px}
+.storefront-shell h1[tabindex="-1"]:focus{outline:none}
 .storefront-shell .sf-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .storefront-shell .sf-local-toolbar{max-width:1160px;width:calc(100% - 48px);margin:auto;padding:10px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--sf-muted);font-size:.875rem}
 .storefront-shell .sf-local-toolbar>span{display:flex;align-items:center;gap:8px}
