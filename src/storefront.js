@@ -129,48 +129,31 @@
         days.set(day.day, day);
       }
       const names = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-      return `<table class="sf-weekly-hours"><caption class="sf-sr-only">Horario semanal de atención</caption><tbody>${[1, 2, 3, 4, 5, 6, 0].map(number => {
-        const day = days.get(number);
-        return `<tr${day.open ? '' : ' class="sf-day-closed"'}><th scope="row">${names[number]}</th><td>${day.open ? `<time>${esc(day.start)}</time><span aria-hidden="true"> – </span><span class="sf-sr-only"> a </span><time>${esc(day.end)}</time>${day.end < day.start ? '<small>día siguiente</small>' : ''}` : 'Cerrado'}</td></tr>`;
+      const groups = [];
+      for (const number of [1, 2, 3, 4, 5, 6, 0]) {
+        const day = days.get(number), previous = groups.at(-1);
+        if (previous && day.open === previous.open && (!day.open || (day.start === previous.start && day.end === previous.end))) previous.last = number;
+        else groups.push({...day, first:number, last:number});
+      }
+      return `<table class="sf-weekly-hours"><caption class="sf-sr-only">Horario de atención</caption><tbody>${groups.map(day => {
+        const label = day.first === day.last ? names[day.first] : `${names[day.first]} a ${names[day.last].toLocaleLowerCase('es')}`;
+        return `<tr${day.open ? '' : ' class="sf-day-closed"'}><th scope="row">${label}</th><td>${day.open ? `<time>${esc(day.start)}</time><span aria-hidden="true"> – </span><span class="sf-sr-only"> a </span><time>${esc(day.end)}</time>${day.end < day.start ? '<small>día siguiente</small>' : ''}` : 'Cerrado'}</td></tr>`;
       }).join('')}</tbody></table>${String(weekly.note || '').trim() ? `<p class="sf-schedule-note">${esc(String(weekly.note).trim().slice(0, 120))}</p>` : ''}`;
     }
 
     const schedule = weeklySchedule();
-    const hasContact = Boolean(address || schedule || hours || email || website || phoneReady);
     const backLink = className => `<a class="sf-back ${className || ''}" href="${esc(storeHash)}">${mark('back')}<span>Volver al catálogo</span></a>`;
-    const jumpLink = (id, label, className = '') => `<a class="${className}" href="#${id}" data-scroll-target="${id}">${label}</a>`;
 
-    function card(item, featured = false) {
+    function card(item) {
       const photo = photosOf(item)[0];
-      return `<article class="storefront-card sf-product${featured ? ' sf-product-featured' : ''}">
-        <a class="sf-artwork" href="${esc(productHref(item))}" aria-label="${esc(`Ver detalles de ${item.name}`)}">${photo ? `<img src="${esc(photo.data)}" alt="${esc(item.name)}" loading="lazy">` : imagePlaceholder()}</a>
-        <div class="sf-product-info">${featured ? '<span class="sf-feature-label">Una primera mirada</span>' : ''}${item.category ? `<p class="sf-category">${esc(item.category)}</p>` : ''}
-          <h3><a href="${esc(productHref(item))}">${esc(item.name)}</a></h3>${price(item)}
-          ${item.description ? `<p class="sf-product-description">${esc(item.description)}</p>` : ''}
-          ${item.availability !== 'available' ? availability(item) : ''}
-          <a class="sf-button${featured ? ' sf-button-primary' : ''}" href="${esc(productHref(item))}" aria-label="${esc(`Ver detalles de ${item.name}`)}"><span>Ver detalles</span>${mark('arrow')}</a>
-        </div>
-      </article>`;
+      return `<article class="storefront-card sf-product"><a class="sf-card-link" href="${esc(productHref(item))}" aria-label="${esc(`Ver detalles de ${item.name}`)}"><div class="sf-artwork">${photo ? `<img src="${esc(photo.data)}" alt="${esc(item.name)}" loading="lazy">` : imagePlaceholder()}</div><div class="sf-product-info"><h3>${esc(item.name)}</h3>${price(item)}${item.availability !== 'available' ? availability(item) : ''}</div></a></article>`;
     }
 
     function catalog() {
-      if (!visible.length) return `<main class="sf-empty"><span class="sf-empty-icon" aria-hidden="true">${icon('shop')}</span>${heroEyebrow ? `<p class="sf-eyebrow">${esc(heroEyebrow)}</p>` : ''}<h1>Algo bueno está por llegar.</h1><p>Todavía no hay productos o servicios publicados. Vuelve pronto.</p></main>`;
-      const firstPhoto = photosOf(visible[0])[0];
-      const cover = safeImage(settings.cover) || firstPhoto?.data;
+      if (!visible.length) return `<main class="sf-empty"><span class="sf-empty-icon" aria-hidden="true">${icon('shop')}</span><h1>Algo bueno está por llegar.</h1><p>Todavía no hay productos o servicios publicados. Vuelve pronto.</p></main>`;
+      const cover = safeImage(settings.cover);
       const description = String(settings.description || '').trim();
-      const categories = new Map();
-      visible.slice(1).forEach(item => {
-        const category = String(item.category || '').trim() || 'Más para descubrir';
-        if (!categories.has(category)) categories.set(category, []);
-        categories.get(category).push(item);
-      });
-      const collections = [...categories].map(([name, items], index) => ({ name, items, id: `sf-category-${index}` }));
-      return `<section class="sf-hero${cover ? '' : ' sf-hero-text-only'}" aria-labelledby="sf-hero-heading"><div class="sf-hero-copy">${heroEyebrow ? `<p class="sf-eyebrow">${esc(heroEyebrow)}</p>` : ''}<h1 id="sf-hero-heading">${esc(String(settings.tagline || '').trim() || businessName)}</h1>${description ? `<p class="sf-hero-description">${esc(description)}</p>` : ''}<div class="sf-hero-actions">${jumpLink('sf-catalog', `Explorar el catálogo ${mark('arrow')}`, 'sf-button sf-button-primary')}${about ? jumpLink('sf-about', esc(copy('aboutTitle', 'Nuestra historia')), 'sf-text-link') : ''}</div></div>${cover ? `<figure class="sf-hero-art"><img src="${esc(cover)}" alt="${esc(safeImage(settings.cover) ? businessName : visible[0].name)}" fetchpriority="high"><figcaption>${esc(businessName)}<span aria-hidden="true"> / </span>Catálogo</figcaption></figure>` : ''}</section>
-        <main class="sf-main" id="sf-catalog"><div class="sf-section-heading"><div><p class="sf-eyebrow">Para descubrir</p><h2>${esc(String(settings.catalogTitle || '').trim() || 'En nuestro catálogo')}</h2></div><span class="sf-catalog-count">${visible.length} ${visible.length === 1 ? 'opción' : 'opciones'}</span></div>
-          ${collections.length > 1 ? `<nav class="sf-category-nav" aria-label="Categorías del catálogo">${jumpLink('sf-first-look', 'Primera mirada')}${collections.map(group => jumpLink(group.id, esc(group.name))).join('')}</nav>` : ''}
-          <section class="sf-first-look" id="sf-first-look" aria-label="Primera mirada al catálogo">${card(visible[0], true)}</section>
-          ${collections.map(group => `<section class="sf-collection" id="${group.id}" aria-labelledby="${group.id}-heading"><div class="sf-collection-heading"><h2 id="${group.id}-heading">${esc(group.name)}</h2><span>${group.items.length} ${group.items.length === 1 ? 'opción' : 'opciones'}</span></div><div class="sf-products${group.items.length === 1 ? ' sf-products-single' : group.items.length === 2 ? ' sf-products-pair' : ''}">${group.items.map(item => card(item)).join('')}</div></section>`).join('')}
-        </main>`;
+      return `<section class="sf-hero${cover ? '' : ' sf-hero-text-only'}" aria-labelledby="sf-hero-heading"><div class="sf-hero-copy">${heroEyebrow ? `<p class="sf-eyebrow">${esc(heroEyebrow)}</p>` : ''}<h1 id="sf-hero-heading">${esc(String(settings.tagline || '').trim() || businessName)}</h1>${description ? `<p class="sf-hero-description">${esc(description)}</p>` : ''}</div>${cover ? `<figure class="sf-hero-art"><img src="${esc(cover)}" alt="${esc(businessName)}" fetchpriority="high"></figure>` : ''}</section><main class="sf-main" id="sf-catalog"><div class="sf-section-heading"><h2>${esc(String(settings.catalogTitle || '').trim() || 'Nuestro catálogo')}</h2></div><div class="sf-products">${visible.map(card).join('')}</div></main>`;
     }
 
     function detail(item) {
@@ -183,47 +166,41 @@
       const canContact = phoneReady && isAvailable;
       const contactLabel = item.priceType === 'quote' ? 'Cotizar por WhatsApp' : 'Me interesa por WhatsApp';
       const pendingLabel = !isAvailable ? isService ? 'Sin disponibilidad' : 'Agotado por ahora' : 'Contacto pendiente';
-      const help = canContact ? 'Tu consulta se abrirá en WhatsApp para revisar y enviar.' : !isAvailable ? isService ? 'Este servicio no tiene disponibilidad en este momento.' : 'Este producto está agotado en este momento.' : 'El negocio todavía está preparando su contacto por WhatsApp.';
-      return `<main class="storefront-detail sf-detail"><div class="sf-detail-navigation">${backLink('sf-detail-back')}<span>Catálogo <span aria-hidden="true">/</span> ${esc(item.category || (isService ? 'Servicio' : 'Producto'))}</span></div><div class="sf-detail-grid">
-        <section class="sf-gallery" aria-label="${esc(`Fotos de ${item.name}`)}"><div class="sf-detail-art">${mainPhoto ? `<img class="storefront-main-photo" src="${esc(mainPhoto.data)}" alt="${esc(`${item.name} · Foto ${index + 1}`)}">` : imagePlaceholder()}</div>${photos.length > 1 ? `<div class="sf-thumbnails" role="group" aria-label="Elegir foto">${photos.map((photo, i) => `<button class="sf-thumbnail${i === index ? ' sf-selected' : ''}" type="button" data-store-photo="${i}" aria-pressed="${i === index}" aria-label="${esc(`Ver foto ${i + 1} de ${item.name}`)}"><img src="${esc(photo.data)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}<p class="sf-gallery-caption">${esc(businessName)}${photos.length > 1 ? ` <span aria-hidden="true">·</span> ${index + 1} de ${photos.length} fotos` : ''}</p></section>
-        <section class="sf-detail-content" aria-labelledby="sf-product-title">${item.category ? `<p class="sf-eyebrow">${esc(item.category)}</p>` : ''}<h1 id="sf-product-title">${esc(item.name)}</h1><div class="sf-price-panel"><div><span class="sf-price-label">${item.priceType === 'quote' ? 'Cotización personalizada' : 'Precio'}</span>${price(item)}</div>${availability(item)}</div>
+      return `<main class="storefront-detail sf-detail"><div class="sf-detail-grid">
+        <section class="sf-gallery" aria-label="${esc(`Fotos de ${item.name}`)}"><div class="sf-detail-art">${mainPhoto ? `<img class="storefront-main-photo" src="${esc(mainPhoto.data)}" alt="${esc(`${item.name} · Foto ${index + 1}`)}">` : imagePlaceholder()}</div>${photos.length > 1 ? `<div class="sf-thumbnails" role="group" aria-label="Elegir foto">${photos.map((photo, i) => `<button class="sf-thumbnail${i === index ? ' sf-selected' : ''}" type="button" data-store-photo="${i}" aria-pressed="${i === index}" aria-label="${esc(`Ver foto ${i + 1} de ${item.name}`)}"><img src="${esc(photo.data)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</section>
+        <section class="sf-detail-content" aria-labelledby="sf-product-title"><h1 id="sf-product-title">${esc(item.name)}</h1><div class="sf-price-panel"><div>${price(item)}</div>${availability(item)}</div>
           ${item.description ? `<p class="sf-detail-description">${esc(item.description)}</p>` : ''}
           ${specs.length ? `<section class="sf-specification-section" aria-labelledby="sf-specification-heading"><h2 id="sf-specification-heading">${isService ? 'Sobre el servicio' : 'La pieza, en detalle'}</h2><dl class="sf-specs">${specs.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl></section>` : ''}
           ${item.details ? `<section class="sf-extra-details"><h2>Más detalles</h2><p>${esc(item.details)}</p></section>` : ''}
-          <div class="sf-purchase-actions">${backLink('sf-mobile-back')}${canContact ? `<a class="storefront-contact sf-button sf-button-primary" href="${esc(contactHref(item))}" target="_blank" rel="noopener noreferrer">${icon('whatsapp')}<span>${contactLabel}</span></a>` : `<button class="storefront-contact sf-button sf-button-primary" type="button" disabled>${icon('whatsapp')}<span>${pendingLabel}</span></button>`}</div><p class="sf-contact-help">${help}</p>
+          <div class="sf-purchase-actions">${canContact ? `<a class="storefront-contact sf-button sf-button-primary" href="${esc(contactHref(item))}" target="_blank" rel="noopener noreferrer">${icon('whatsapp')}<span>${contactLabel}</span></a>` : `<button class="storefront-contact sf-button sf-button-primary" type="button" disabled>${icon('whatsapp')}<span>${pendingLabel}</span></button>`}</div>
         </section>
       </div></main>`;
     }
 
     function unavailable() {
-      return `<main class="storefront-unavailable sf-empty"><span class="sf-empty-icon" aria-hidden="true">${icon('shop')}</span><h1>Esta publicación no está disponible.</h1><p>Vuelve al catálogo para ver las opciones disponibles.</p>${backLink('sf-unavailable-back')}</main>`;
+      return `<main class="storefront-unavailable sf-empty"><span class="sf-empty-icon" aria-hidden="true">${icon('shop')}</span><h1>Esta publicación no está disponible.</h1><p>Vuelve al catálogo para ver las opciones disponibles.</p></main>`;
     }
 
     function socialLinks() {
-      return `<div class="sf-social-links">${socials.map(social => `<a class="sf-social-link" data-social="${social.key}" href="${esc(social.href)}" target="_blank" rel="noopener noreferrer">${socialIcon(social.key)}<span>${social.label}</span>${mark('arrow')}</a>`).join('')}</div>`;
+      return `<div class="sf-social-links">${socials.map(social => `<a class="sf-social-link" data-social="${social.key}" href="${esc(social.href)}" target="_blank" rel="noopener noreferrer">${socialIcon(social.key)}<span>${social.label}</span></a>`).join('')}</div>`;
     }
 
-    function contactDetails(compact) {
+    function contactDetails() {
       const location = address ? `<div class="sf-info-block sf-address">${mark('pin')}<div><h3>Dirección y entregas</h3><p>${esc(address)}</p></div></div>` : '';
-      const emailBlock = email ? `<div class="sf-info-block">${mark('mail')}<div><h3>Correo electrónico</h3><a class="sf-email" href="mailto:${esc(encodeURIComponent(email))}">${esc(email)}</a></div></div>` : '';
-      const webBlock = website ? `<div class="sf-info-block">${mark('link')}<div><h3>Sitio web</h3><a class="sf-website" href="${esc(website)}" target="_blank" rel="noopener noreferrer">${esc(website.replace(/^https?:\/\//, '').replace(/\/$/, ''))}${mark('arrow')}</a></div></div>` : '';
+      const emailBlock = email ? `<div class="sf-info-block"><div><h3>Correo</h3><a class="sf-email" href="mailto:${esc(encodeURIComponent(email))}">${esc(email)}</a></div></div>` : '';
+      const webBlock = website ? `<div class="sf-info-block"><div><h3>Sitio web</h3><a class="sf-website" href="${esc(website)}" target="_blank" rel="noopener noreferrer">${esc(website.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a></div></div>` : '';
       const scheduleContent = schedule || (hours ? `<p class="sf-legacy-hours">${esc(hours)}</p>` : '');
-      const scheduleBlock = scheduleContent ? compact ? `<details class="sf-compact-schedule"><summary>${mark('clock')}<span>Horario de atención</span>${mark('plus')}</summary><div>${scheduleContent}</div></details>` : `<section class="sf-schedule-card" aria-labelledby="sf-hours-heading"><h3 id="sf-hours-heading">${mark('clock')}Horario de atención</h3>${scheduleContent}</section>` : '';
-      return `<div class="sf-contact-layout"><div class="sf-contact-details">${location}${emailBlock}${webBlock}${phoneReady ? `<a class="sf-general-contact" href="https://wa.me/${esc(phone)}" target="_blank" rel="noopener noreferrer">${icon('whatsapp')}<span>Escríbenos por WhatsApp</span>${mark('arrow')}</a>` : ''}</div>${scheduleBlock}</div>`;
+      return `<div class="sf-contact-layout"><div class="sf-contact-details">${location}${emailBlock}${webBlock}${!selected && phoneReady ? `<a class="sf-general-contact" href="https://wa.me/${esc(phone)}" target="_blank" rel="noopener noreferrer">${icon('whatsapp')}<span>WhatsApp</span></a>` : ''}</div>${scheduleContent ? `<section class="sf-schedule-card" aria-labelledby="sf-hours-heading"><h3 id="sf-hours-heading">Horario de atención</h3>${scheduleContent}</section>` : ''}</div>`;
     }
 
     function businessSections() {
-      if (selected) {
-        if (!about && !hasContact && !socials.length) return '';
-        return `<aside class="sf-business-compact" aria-label="Información del negocio">${about ? `<details class="sf-about-compact" id="sf-about"><summary><span>${esc(copy('aboutTitle', 'Nuestra historia'))}</span>${mark('plus')}</summary><div><p>${esc(about)}</p></div></details>` : ''}${hasContact ? `<section class="sf-compact-contact" id="sf-contact" aria-labelledby="sf-info-heading"><h2 id="sf-info-heading">${esc(copy('contactTitle', 'Hablemos'))}</h2>${contactDetails(true)}</section>` : ''}${socials.length ? `<section class="sf-compact-socials" aria-labelledby="sf-social-heading"><h2 id="sf-social-heading">${esc(copy('socialTitle', 'También estamos aquí'))}</h2>${socialLinks()}</section>` : ''}</aside>`;
-      }
-      const aboutSection = about ? `<section class="sf-about sf-business-section" id="sf-about" aria-labelledby="sf-about-heading"><div class="sf-story-heading"><p class="sf-eyebrow">${esc(businessName)}</p><h2 id="sf-about-heading">${esc(copy('aboutTitle', 'Nuestra historia'))}</h2><span class="sf-story-line" aria-hidden="true"></span></div><div class="sf-story-copy"><p>${esc(about)}</p>${hasContact ? jumpLink('sf-contact', `Conversemos ${mark('arrow')}`, 'sf-text-link') : ''}</div></section>` : '';
-      const contactSection = hasContact ? `<section class="sf-business-info sf-business-section" id="sf-contact" aria-labelledby="sf-info-heading"><div class="sf-contact-heading"><p class="sf-eyebrow">Contacto y atención</p><h2 id="sf-info-heading">${esc(copy('contactTitle', 'Hablemos'))}</h2></div>${contactDetails(false)}</section>` : '';
-      const socialSection = socials.length ? `<section class="sf-socials sf-business-section" aria-labelledby="sf-social-heading"><div><p class="sf-eyebrow">En redes</p><h2 id="sf-social-heading">${esc(copy('socialTitle', 'También estamos aquí'))}</h2></div>${socialLinks()}</section>` : '';
-      return aboutSection || contactSection || socialSection ? `<div class="sf-business-sections">${aboutSection}${contactSection}${socialSection}</div>` : '';
+      const aboutSection = about ? `<section class="sf-about sf-business-section" id="sf-about" aria-labelledby="sf-about-heading"><h2 id="sf-about-heading">${esc(copy('aboutTitle', 'Sobre nosotros'))}</h2><p>${esc(about)}</p></section>` : '';
+      const contactSection = address || schedule || hours || email || website || (!selected && phoneReady) ? `<section class="sf-business-info sf-business-section" aria-labelledby="sf-info-heading"><h2 id="sf-info-heading">${esc(copy('contactTitle', 'Contacto'))}</h2>${contactDetails()}</section>` : '';
+      const socialSection = socials.length ? `<section class="sf-socials sf-business-section" aria-labelledby="sf-social-heading"><h2 id="sf-social-heading">${esc(copy('socialTitle', 'Síguenos'))}</h2>${socialLinks()}</section>` : '';
+      return aboutSection || contactSection || socialSection ? `<aside class="sf-business-sections" aria-label="Información del negocio">${aboutSection}${contactSection}${socialSection}</aside>` : '';
     }
 
-    return `<div class="storefront-shell${selected ? ' sf-product-view' : ''}" lang="es" style="${brandingStyle}">${context.publicMode ? '' : `<div class="sf-local-toolbar"><span>${icon('eye')}Vista previa de tu catálogo</span><a href="${esc(adminHash)}">Volver al formulario</a></div>`}<div class="sf-page"><header class="sf-header"><a class="sf-identity" href="${esc(storeHash)}" aria-label="${esc(`Catálogo de ${businessName}`)}">${logo(false)}<span class="sf-brand">${esc(businessName)}<small>CATÁLOGO</small></span></a><div class="sf-header-end">${selected ? backLink('sf-header-back') : `${headerNote ? `<p class="sf-header-note">${esc(headerNote)}</p>` : ''}${hasContact ? jumpLink('sf-contact', 'Contacto', 'sf-header-contact') : ''}`}</div></header>${selected ? product ? detail(product) : unavailable() : catalog()}${businessSections()}<footer class="sf-footer"><a class="sf-footer-identity" href="${esc(storeHash)}">${logo(true)}<span class="sf-footer-name">${esc(businessName)}</span></a>${footerNote ? `<p>${esc(footerNote)}</p>` : ''}<small>Hecho con Mostrador</small></footer></div></div>`;
+    return `<div class="storefront-shell${selected ? ' sf-product-view' : ''}" lang="es" style="${brandingStyle}">${context.publicMode ? '' : `<div class="sf-local-toolbar"><span>${icon('eye')}Vista previa de tu catálogo</span><a href="${esc(adminHash)}">Volver al formulario</a></div>`}<div class="sf-page"><header class="sf-header"><a class="sf-identity" href="${esc(storeHash)}" aria-label="${esc(`Catálogo de ${businessName}`)}">${logo(false)}<span class="sf-brand">${esc(businessName)}<small>CATÁLOGO</small></span></a><div class="sf-header-end">${selected ? backLink('sf-header-back') : `${headerNote ? `<p class="sf-header-note">${esc(headerNote)}</p>` : ''}`}</div></header>${selected ? product ? detail(product) : unavailable() : catalog()}${businessSections()}<footer class="sf-footer"><div class="sf-footer-identity">${logo(true)}<span class="sf-footer-name">${esc(businessName)}</span></div>${footerNote ? `<p>${esc(footerNote)}</p>` : ''}<small>Hecho con Mostrador</small></footer></div></div>`;
   }
 
   window.MostradorStorefront = { render };
