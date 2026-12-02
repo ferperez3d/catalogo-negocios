@@ -1,11 +1,12 @@
 import {createClient} from '@supabase/supabase-js';
 import {safeMedia} from './media.js';
-import {startAuth} from './auth.js';
+import {startAuth, accountAccess} from './auth.js';
 import './styles.css';
 import './storefront.css';
 import './branding.css';
 import './cloud.css';
 import './auth.css';
+import './access-admin.css';
 
 const mount = document.getElementById('app');
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -29,14 +30,14 @@ async function boot() {
   window.MostradorSafeMedia = value => safeMedia(value, new URL(url).origin);
   const path = location.pathname.replace(/\/$/, '') || '/';
   const publicMatch = /^\/c\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(path);
-  const auth = startAuth({client, onSession: () => location.replace('/panel')});
+  const auth = startAuth({client, url, key, onSession: () => location.replace('/panel')});
   if (auth.handled) { await auth.ready; return; }
   if (path === '/') {
-    mount.innerHTML = `<main class="cloud-onboarding"><span class="cloud-onboarding-mark" aria-hidden="true">m.</span><p class="cloud-eyebrow">MOSTRADOR</p><h1>Un lugar para lo que haces.</h1><p>Tus productos, tu marca y un enlace para compartir. Prepara tu catálogo desde el celular y conversa con tus clientes por WhatsApp.</p><a class="cloud-button cloud-primary" href="/entrar">Crear mi catálogo o entrar</a><p class="cloud-landing-note">Cada negocio tiene su propia cuenta y página pública.</p></main>`;
+    mount.innerHTML = `<main class="cloud-onboarding"><span class="cloud-onboarding-mark" aria-hidden="true">m.</span><p class="cloud-eyebrow">MOSTRADOR</p><h1>Un lugar para lo que haces.</h1><p>Tus productos, tu marca y un enlace para compartir. Prepara tu catálogo desde el celular y conversa con tus clientes por WhatsApp.</p><a class="cloud-button cloud-primary" href="/entrar">Entrar a mi negocio</a><p class="cloud-landing-note">Acceso para negocios autorizados. Cada cuenta tiene su propio catálogo.</p></main>`;
     mount.setAttribute('aria-busy', 'false');
     return;
   }
-  if (!publicMatch && path !== '/panel') { notice('No encontramos esta página.', 'Revisa el enlace que compartió el negocio.'); return; }
+  if (!publicMatch && !['/panel','/accesos'].includes(path)) { notice('No encontramos esta página.', 'Revisa el enlace que compartió el negocio.'); return; }
   if (!publicMatch) {
     const {data, error} = await client.auth.getUser();
     if (error || !data.user) { location.replace('/entrar'); return; }
@@ -44,6 +45,13 @@ async function boot() {
     client.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') { window.MostradorAuthLeaving = true; window.MostradorCloud?.reset(); mount.replaceChildren(); document.getElementById('modal-root').replaceChildren(); location.replace('/entrar'); }
     });
+    const access = await accountAccess(client);
+    window.MostradorAccess = access;
+    if (!access.allowed || (path === '/accesos' && !access.isAdmin)) {
+      mount.innerHTML = `<main class="cloud-onboarding"><h1>${access.allowed ? 'Esta sección es del administrador.' : 'Tu correo necesita autorización.'}</h1><p>${access.allowed ? 'Puedes administrar tus negocios desde tu panel.' : 'Pide al administrador de Mostrador que habilite el correo ' + escape(access.email) + '.'}</p>${access.allowed ? '<a class="cloud-button cloud-primary" href="/panel">Ir a mis negocios</a>' : ''}<button class="cloud-button" data-action="logout" type="button">Cerrar sesión y usar otra cuenta</button></main>`;
+      mount.inert = false; mount.setAttribute('aria-busy','false'); return;
+    }
+    if (path === '/accesos') { const {startAccessAdmin} = await import('./access-admin.js'); await startAccessAdmin({client,access,mount}); return; }
   }
   window.MOSTRADOR_CLOUD = {mode: publicMatch ? 'public' : 'admin', slug: publicMatch?.[1]};
   await import('./cloud.js');
@@ -72,7 +80,9 @@ document.addEventListener('click', async event => {
     const {error} = await client.auth.signOut();
     if (error) {
       button.disabled = false;
-      const toast = document.getElementById('toast'); toast.textContent = 'No pudimos cerrar la sesión. Vuelve a intentarlo.'; toast.className = 'toast show error';
+      const feedback = document.getElementById('toast') || document.getElementById('access-feedback');
+      if (feedback) { feedback.textContent = 'No pudimos cerrar la sesión. Vuelve a intentarlo.'; feedback.className = feedback.id === 'toast' ? 'toast show error' : 'access-error'; }
+      else notice('No pudimos cerrar la sesión.', 'Revisa tu conexión y vuelve a intentarlo.');
       return;
     }
     // SIGNED_OUT clears private UI and performs the single navigation above.
@@ -80,4 +90,3 @@ document.addEventListener('click', async event => {
 });
 
 boot().catch(error => notice('No pudimos abrir Mostrador.', error?.message || 'Revisa tu conexión y vuelve a intentarlo.'));
-

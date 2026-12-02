@@ -78,6 +78,8 @@ async function mockedContext(browser,label) {
     const fail=(message,code='42501',status=403)=>json({message,code},status);
     let body={}; try { body=request.postDataJSON()||{}; } catch { /* Binary upload. */ }
     if(method==='OPTIONS')return route.fulfill({status:204,headers});
+    if(url.pathname==='/auth/v1/settings') return json({external:{google:false}});
+    if(url.pathname==='/rest/v1/rpc/get_account_access') return user ? json({email:user.email,allowed:true,isAdmin:true}) : fail('Authentication required');
     if(url.pathname==='/auth/v1/token') {
       const identity=Object.values(users).find(item=>item.email===body.email);
       if(!identity||body.password!==password)return json({code:'invalid_credentials',message:'Invalid login credentials'},400);
@@ -134,6 +136,7 @@ async function mockedContext(browser,label) {
 }
 
 async function login(page,user,pass=password) {
+  await page.locator('.auth-temporary').evaluate(el=>{el.open=true;});
   await page.locator('#auth-email').fill(user.email);
   await page.locator('#auth-password').fill(pass);
   await page.getByRole('button',{name:'Entrar',exact:true}).click();
@@ -148,11 +151,11 @@ try {
   for(const width of [320,390,1024]) { await admin.setViewportSize({width,height:950}); await noOverflow(admin,'Landing adaptable a '+width); }
   await admin.setViewportSize({width:390,height:844});
   await admin.screenshot({path:path.join(out,'mock-landing-390.png'),fullPage:true});
-  await admin.getByRole('link',{name:'Crear mi catálogo o entrar',exact:true}).click();
-  await admin.locator('#auth-form').waitFor();
+  await admin.getByRole('link',{name:'Entrar a mi negocio',exact:true}).click();
+  await admin.locator('#auth-form').waitFor({state:'attached'});
   for(const width of [320,390,1024]) { await admin.setViewportSize({width,height:950}); await noOverflow(admin,'Acceso adaptable a '+width); }
   await login(admin,users.a,'wrong-password');
-  await admin.locator('#auth-feedback').filter({hasText:'correo o la contraseña no son correctos'}).waitFor();
+  await admin.locator('#auth-feedback').filter({hasText:'Revisa el correo y la contraseña'}).waitFor();
   check('Error de acceso explicado sin salir del formulario');
   await login(admin,users.a);
   await admin.waitForURL(url=>url.pathname==='/panel');
@@ -225,7 +228,7 @@ try {
 
   await admin.getByRole('button',{name:'Cerrar sesión',exact:true}).click();
   await admin.waitForURL(url=>url.pathname==='/entrar');
-  await admin.locator('#auth-form').waitFor();
+  await admin.locator('#auth-form').waitFor({state:'attached'});
   check('Cerrar sesión retira la interfaz y sesión privada',new URL(admin.url()).pathname==='/entrar'&&await admin.locator('.catalog-card,.app-shell').count()===0&&await admin.evaluate(()=>!localStorage.getItem('sb-xmigcrwsttukaqbexkct-auth-token')));
   await login(admin,users.b);
   await admin.waitForURL(url=>url.pathname==='/panel');

@@ -113,8 +113,8 @@ try {
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:path.join(out,'landing-390.png'),fullPage:true});
   await page.goto(new URL('/entrar',base).href);
-  await page.locator('#auth-form').waitFor();
-  check('Acceso real disponible sin iniciar sesión',await page.locator('#auth-email').inputValue()===''&&await page.locator('#auth-password').inputValue()==='');
+  await page.locator('#auth-google').waitFor();
+  check('Acceso con Google visible sin registro abierto',await page.locator('#auth-register-tab').count()===0);
   for(const width of [320,390,1024]) {
     await page.setViewportSize({width,height:950});
     check('Acceso real adaptable a '+width,await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -122,12 +122,12 @@ try {
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:path.join(out,'entrar-390.png'),fullPage:true});
   await page.goto(new URL('/recuperar',base).href);
-  await page.getByRole('heading',{name:'Pide un nuevo enlace.',exact:true}).waitFor();
-  check('Recuperar sin token no intenta cambiar contraseña',await page.locator('#auth-password').count()===0);
+  await page.getByRole('heading',{name:'Entra a tu negocio.',exact:true}).waitFor();
+  check('Ruta anterior de recuperación ofrece el nuevo acceso',await page.locator('#auth-google').count()===1);
   await page.screenshot({path:path.join(out,'recuperar-390.png'),fullPage:true});
   await page.goto(new URL('/panel',base).href);
   await page.waitForURL(url=>url.pathname==='/entrar');
-  await page.locator('#auth-form').waitFor();
+  await page.locator('#auth-google').waitFor();
   check('Panel real redirige a entrar sin mostrar datos privados',await page.locator('.app-shell,.catalog-card,#business-switcher').count()===0);
   await page.goto(new URL('/c/catalogo-inexistente',base).href);
   await page.getByRole('alert').filter({hasText:/catálogo no está disponible/i}).waitFor();
@@ -144,4 +144,3 @@ try {
   for(const [index,page]of browser.contexts().flatMap(context=>context.pages()).entries())await page.screenshot({path:path.join(out,'failure-'+index+'.png'),fullPage:true}).catch(()=>{});
   throw error;
 } finally { await browser.close(); }
-

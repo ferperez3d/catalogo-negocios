@@ -42,6 +42,7 @@
 .auth-shell .auth-button { display: inline-flex; justify-content: center; align-items: center; min-height: 48px; width: 100%; max-width: 100%; padding: 12px 17px; border: 1px solid #cbdcd0; border-radius: 8px; background: #fff; color: #28583f; font-size: .9375rem; font-weight: 600; line-height: 1.5; text-align: center; text-decoration: none; cursor: pointer; }
 .auth-shell .auth-button.auth-primary { background: var(--auth-green); border-color: var(--auth-green); color: #fff; }
 .auth-shell .auth-button.auth-primary:hover { background: #075640; border-color: #075640; }
+.auth-shell .auth-google{gap:14px;color:#26362d;background:#fff;box-shadow:0 2px 6px #20352c09;margin-bottom:14px}.auth-shell .auth-google svg{width:22px;height:22px;flex-shrink:0}.auth-shell .auth-temporary{border-top:1px solid #dfe7df;padding-top:20px;margin-top:24px}.auth-shell .auth-temporary summary{font-size:.875rem;cursor:pointer;color:#56705d}.auth-shell .auth-temporary .auth-form{margin-top:20px}.auth-shell #auth-feedback{margin-top:20px}
 .auth-shell .auth-link-button { display: block; min-height: 44px; max-width: 100%; padding: 10px 5px; margin: 12px auto 0; border: 0; background: transparent; color: #386d4c; font-size: .875rem; line-height: 1.5; cursor: pointer; text-underline-offset: .2em; }
 .auth-shell .auth-link-button:hover { text-decoration: underline; }
 .auth-shell button:disabled { cursor: wait; opacity: .65; }
@@ -78,4 +79,3 @@
 @media (prefers-reduced-motion: reduce) {
   .auth-shell *, .auth-shell *::before, .auth-shell *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
-
