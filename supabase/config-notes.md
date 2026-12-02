@@ -7,16 +7,16 @@ For a fresh project, apply the initial migration first. Apply the access migrati
 ## Authentication and client configuration
 
 - Intended access is Google plus the application's approved-email list. There is no signup, password-recovery or password-change UI. `/recuperar` is a legacy entry point displaying the same login view.
-- Google is not enabled yet (`external.google=false`). Only in that state does `/entrar` expose an expandable temporary password login for the existing approved platform administrator. It disappears when Google is enabled. Keep the existing admin session while checking the new provider; an enabled flag alone does not prove OAuth works.
+- Live configuration checked on 2026-12-01 (Mexico City): `external.google=true`, `external.email=false`. The owner confirmed real Google OAuth with two approved accounts, retention of the original business, and creation/publication of a second business with a product and a service. Aggregate SQL checks confirmed two Google identities and two separate owners. Read-only role simulations with both real UIDs returned only each owner's business; forged administrative metadata did not grant the second account admin access. The temporary password form is not shown with Google enabled. These user-confirmed browser journeys and SQL role checks are separate from the mocked access tests.
 - Configure the client's Supabase project URL and publishable/anonymous client key through the build environment. A publishable client key is not an administrator credential; database and Storage access is enforced by the policies in this migration.
 - Never put a `service_role` key, database password, or database connection string in browser code, committed files, Cloudflare Pages client environment variables, or screenshots.
 - The site uses Supabase identities directly. It does not depend on ChatGPT login, SIWC, Cloudflare D1, or R2.
 
-### Manual Google setup: pending
+### Google setup and activation status
 
 Create a Google OAuth web client. Its authorized redirect URI is `https://xmigcrwsttukaqbexkct.supabase.co/auth/v1/callback`. Configure its client ID and secret in Supabase Authentication's Google provider, never in VITE variables. Keep the production Site URL `https://mostrador-ferperez3d.pages.dev` and allow `https://mostrador-ferperez3d.pages.dev/panel` as the application's return URL. Local testing may additionally allow `http://127.0.0.1:5175/panel`.
 
-The client requests Google account selection and uses PKCE. Complete the provider setup and test with an approved email before retiring the temporary admin access. Google sign-in has not been tested with a real account in this revision. [Official Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).
+The client requests Google account selection and uses PKCE. Provider setup and two approved Google logins have been completed and confirmed by the owner, including a new business's first publication. The owner also confirmed enabling the Before User Created hook. Email/password has been disabled after successful Google login. The audit did not create another unapproved account to exercise signup rejection. Do not present mocked two-owner tests or SQL role simulations as browser OAuth sessions. [Official Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).
 
 ### Approved accounts and administrators
 
@@ -33,11 +33,11 @@ supabase.rpc('set_account_access', {p_email: email, p_enabled: true});
 
 `/accesos` is administrator-only. Adding an email approves access; it does not create an Auth user, business, administrator role or invitation email. An administrator cannot disable their own access. Disabling an account blocks new private operations while leaving its published catalogues available. Approval does not change `owner_id`: users manage only their own businesses, including when Google is used.
 
-### Before User Created hook: manual activation pending
+### Before User Created hook: owner-confirmed activation
 
 In Supabase **Authentication → Hooks → Before User Created**, choose the Postgres function `public.mostrador_before_user_created`. Its URI is `pg-functions://postgres/public/mostrador_before_user_created`. The function reads `event.user.email`, returns `{}` for enabled emails, or `{"error":{"http_code":403,"message":"El acceso está disponible sólo para correos autorizados."}}` otherwise. It runs as INVOKER; only `supabase_auth_admin` can execute it and read the allowlist through its dedicated policy. Client roles and `service_role` cannot invoke this hook.
 
-Until manually activated, the hook does not prevent an unapproved Auth row from being created through Auth endpoints; the application's RPC/RLS gates already deny that account private access. Enabling the hook sends no emails. [Official hook contract](https://supabase.com/docs/guides/auth/auth-hooks/before-user-created-hook).
+The owner confirmed this hook is enabled. The audit verified the function and restricted permissions but could not read the activation setting through the available API and did not provoke an unapproved signup. If the hook is disabled in future, it will no longer prevent an unapproved Auth row from being created through Auth endpoints; the application's RPC/RLS gates still deny that account private access. Enabling the hook sends no emails. [Official hook contract](https://supabase.com/docs/guides/auth/auth-hooks/before-user-created-hook).
 
 ## Data contract
 
@@ -107,9 +107,11 @@ Restrictive Storage guards protect this bucket even if a broader permissive poli
 
 ## Deployment and verification status
 
-The migrations and administrator bootstrap are applied. Read/denial checks passed without new Auth users or fixtures. Local checks passed: 32 mocked catalogue checks, 27 access/admin checks, 37 branding checks and two image checks, plus the production build. Google OAuth, first-login provisioning and the manually enabled signup hook still need end-to-end verification; do not describe them as tested.
+The migrations and administrator bootstrap are applied. Automated remote read/denial checks passed without creating Auth users or fixtures. The owner separately completed the authorized real second-account signup, business creation and product/service publication. The production build passed, as did 218 public catalogue checks, 33 route/header checks, 80 mocked administration checks (including the earlier 49), 10 image-refresh checks, 27 mocked access/admin checks and 38 validator/media checks. A prolonged live test preserved loaded images and the document across signature refresh. Read-only tests with two actual approved UIDs confirmed ownership and admin separation; these SQL role simulations are not OAuth browser sessions. The hook activation was confirmed manually and its unapproved-signup rejection was not exercised in production.
 
-The post-migration advisor checks completed. Remaining warnings concern intentional executable RPCs with server-side checks, and disabled leaked-password protection on the legacy password provider; no new table/policy warnings were reported. Reassess password protection if password access is offered beyond the temporary administrator flow.
+The second business's public catalogue also passed 25 real anonymous checks: one fixed-price product and one quote-only service, loaded photos, correct WhatsApp destination/message, back navigation and no overflow at 390/1440 px. No WhatsApp message was sent. Final aggregate inventory after the owner's uploads: two businesses, 14 visible records, 18 Storage objects totalling 3,882,354 bytes, 16 active media references totalling 3,790,322 bytes and 12,269,235 bytes for the database. Monthly billed egress was not measured.
+
+The post-migration advisor checks completed. Remaining warnings concern intentional executable RPCs with server-side checks and unavailable leaked-password protection on this free plan. The email/password provider is currently disabled. No new table/policy warnings were reported. Reassess password protection if password access is offered in future.
 
 `tests/security.sql` was cancelled before remote execution and must not run automatically in production: it contains temporary fixture writes/deletes. `tests/read-only.sql` inspects configuration without fixtures. Use an authorized development project for future two-owner behavioural and quota tests. Published-site checks must stay read-only unless actual account/data changes were explicitly authorized.
 

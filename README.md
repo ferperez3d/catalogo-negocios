@@ -12,10 +12,13 @@ Web independiente con acceso por Google y lista de correos aprobados, administra
 - Proyecto Supabase `xmigcrwsttukaqbexkct`: están aplicadas las migraciones inicial y `20261202011628_profile_and_approved_accounts.sql`. No volver a aplicarlas sobre este proyecto. El dueño actual quedó autorizado y registrado como administrador.
 - Las comprobaciones reales de lectura y denegación confirmaron RLS, bucket privado y permisos de la lista de acceso. No crearon cuentas, fixtures ni enviaron correos.
 - La prueba transaccional `tests/security.sql` NO se ejecutó en remoto: su confirmación fue cancelada. Incluye escrituras y borrados de fixtures y no debe usarse en producción ni ejecutarse automáticamente.
-- Pasaron 32 comprobaciones del catálogo con Supabase simulado, 27 de acceso/administración, 37 de identidad y 2 de imágenes, además de la compilación. Esas pruebas no prueban un inicio de sesión real con Google. La versión publicada pasó además 33 comprobaciones generales de lectura y 108 de la tienda renovada: doce productos, imágenes, precios, WhatsApp sin referencia interna, regreso al catálogo, horarios, títulos y móvil/escritorio. No se enviaron mensajes ni se modificaron cuentas durante esas revisiones.
+- Auditoría del 1 de diciembre de 2026: 218 comprobaciones públicas del catálogo y 33 de rutas/encabezados, 80 de administración simulada (incluyen las 49 anteriores), 10 focales de renovación de imágenes, 27 de acceso simulado y 38 de validadores/imágenes aprobadas. El propietario confirmó además el recorrido real de una segunda cuenta: crear su negocio, guardar un producto y un servicio y ver ambos en el catálogo público. La prueba real prolongada confirmó que renovar firmas y volver a la ventana no reemplaza la pantalla ni vuelve a descargar las fotos cargadas.
+- El segundo catálogo superó 25 comprobaciones reales sin sesión: producto de precio fijo y servicio a cotizar, fotos, regreso y enlaces WhatsApp correctos; sin mensajes enviados, errores de ejecución o desbordamiento a 390 y 1440 px.
 - Publicado en Cloudflare Pages como `mostrador-ferperez3d`. El usuario confirmó haber guardado las direcciones de Auth indicadas abajo.
 - La tienda de demostración [Lino & Luz](https://mostrador-ferperez3d.pages.dev/c/lino-y-luz-9c35d0c2728a) tiene identidad completa, logo, portada y 12 productos con fotos generadas con IA. Las redes apuntan a páginas oficiales de cada plataforma; no se inventaron perfiles de la marca. La ficha y el avatar anteriores no admiten nuevas firmas públicas de lectura.
-- **Pendiente manual:** configurar Google y activar el hook que impide altas de correos no autorizados. Google sigue anunciado como deshabilitado (`external.google=false`). Mientras tanto existe un acceso temporal por contraseña exclusivamente para el administrador actual. No hay formularios de registro ni de recuperación de contraseña.
+- Acceso configurado: Google está habilitado y el propietario completó un inicio de sesión real conservando Lino & Luz y sus productos. Dos cuentas autorizadas tienen identidad Google; las lecturas con sus identificadores reales confirman que cada una ve únicamente su negocio y sólo la administradora gestiona accesos, incluso ante metadatos administrativos falsificados. Correo/contraseña está deshabilitado en el servicio; el propietario confirmó el hook Before User Created. No se ejercitó un alta real con un tercer correo no autorizado. El recorrido de la segunda cuenta y su publicación fueron confirmados por el propietario; las comprobaciones de roles SQL y las pruebas de interfaz simulada se documentan por separado.
+
+La portada se administra en Mi negocio → Identidad, con vista previa, reemplazo y retirada al guardar. Admite JPG/PNG/WebP de entrada hasta 12 MB, se prepara como JPEG de hasta 1600 px y 2 MiB, y se muestra sin recortes. El título de listado es «Catálogo» y el subtítulo adicional fue retirado.
 
 ## Desarrollo
 
@@ -56,7 +59,7 @@ La aplicación verifica el correo confirmado en Supabase Auth y la lista privada
 
 El botón de Google se habilita cuando Supabase anuncia `external.google=true`. El formulario temporal del administrador desaparece entonces; no debe cerrarse la sesión administrativa existente antes de probar la configuración nueva. Si el proveedor no puede consultarse, no se habilita otro método automáticamente.
 
-La configuración manual del proveedor, callback y hook está en `supabase/config-notes.md`. No se ha verificado todavía el recorrido real de Google. SMTP no forma parte de este flujo; cualquier envío futuro de correo requiere configuración y pruebas aparte. No guardar contraseñas, tokens ni el secreto OAuth de Google en el repositorio o variables VITE.
+La configuración del proveedor, callback y hook está en `supabase/config-notes.md`. El propietario confirmó el acceso Google real de las dos cuentas y la publicación del segundo negocio. SMTP no forma parte de este flujo. No guardar contraseñas, tokens ni el secreto OAuth de Google en el repositorio o variables VITE.
 
 ## Rutas y datos
 
@@ -71,13 +74,13 @@ Cada negocio tiene sus propios productos, borrador, identidad y WhatsApp. El enl
 
 Límites iniciales: 10 negocios por cuenta; 100 productos por negocio; 6 fotos por producto; 200 archivos por cuenta y 2 MiB por archivo. Las fotos se preparan en el navegador y se guardan en Storage privado. Eliminar u ocultar un producto quita su referencia pública; los archivos sin referencias siguen consumiendo cupo hasta una limpieza posterior. Un enlace firmado ya emitido puede seguir válido hasta 60 segundos.
 
-La última medición registró aproximadamente 3.31 MB en Storage (16 archivos, incluidos dos retirados) y 12.17 MB en la base completa. Las imágenes activas de la demostración suman aproximadamente 3.22 MB. Son medidas de uso, no capacidades contratadas ni promesas de cuántos negocios admite un plan.
+La medición final de la auditoría, tras las cargas del segundo negocio, registró aproximadamente 3.88 MB en Storage (18 archivos, incluidos dos retirados) y 12.27 MB en la base completa. Los dos negocios tienen 14 fichas visibles y aproximadamente 3.79 MB de imágenes activas; la demostración original conserva aproximadamente 3.22 MB. Son medidas de uso, no promesas de negocios admitidos; el tráfico mensual consumido no se obtuvo del contador facturable.
 
 Detalles del contrato y las políticas: `supabase/config-notes.md`. Las funciones privilegiadas usan `search_path` vacío y validan cuenta y propietario o administrador según corresponda. La RPC pública entrega sólo datos publicados. Un aviso automático del asesor no sustituye la comprobación del comportamiento real.
 
-## Validación antes de entregar a clientes
+## Validación y seguimiento del piloto
 
-La compilación y las pruebas simuladas no prueban la configuración de Google. Después de activar el proveedor y el hook, verificar con correos autorizados: selección de cuenta Google, callback, rechazo de un correo no aprobado, `/accesos` sólo para administradores, cierre de sesión, aislamiento entre dos propietarios, fotos reales, catálogo sin sesión, visibilidad y WhatsApp. Las pruebas de alta deben ser explícitamente autorizadas; no ejecutar fixtures ni enviar correos automáticamente.
+La compilación y las pruebas simuladas no prueban por sí mismas la configuración de Google. La puesta en marcha se contrastó con dos cuentas reales del propietario y lecturas de sus permisos. El rechazo de un alta Google no autorizada queda sin ejercicio real; la función, sus permisos y los bloqueos de acceso privado sí se revisaron. Después de cambios en Auth, repetir el regreso al panel, el aislamiento y la publicación sin sesión. Las pruebas de alta deben ser explícitamente autorizadas; no ejecutar fixtures ni enviar correos automáticamente.
 
 El piloto puede empezar en planes gratuitos sujetos a sus límites vigentes. No se han contratado planes de pago, comprado dominios ni importado datos del prototipo local.
 
