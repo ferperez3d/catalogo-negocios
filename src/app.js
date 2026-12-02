@@ -100,11 +100,15 @@
       cloud.refresh();
       const [products, settings, businesses] = await Promise.all([read('products', businessId), read('settings', businessId), read('businesses')]);
       if (revision !== refreshRevision || state.businessId !== businessId) return;
-      state.products = products || [];
-      if (!brandingDirty.has(businessId)) state.settings = {...state.settings, ...settings};
-      state.businesses = businesses || state.businesses;
+      const nextProducts = products || [];
+      const nextSettings = brandingDirty.has(businessId) ? state.settings : {...state.settings, ...settings};
+      const nextBusinesses = businesses || state.businesses;
+      const changed = JSON.stringify([state.products, state.settings, state.businesses]) !== JSON.stringify([nextProducts, nextSettings, nextBusinesses]);
+      state.products = nextProducts;
+      state.settings = nextSettings;
+      state.businesses = nextBusinesses;
       if (!brandingDirty.has(businessId)) brandingDrafts.delete(businessId);
-      if (state.view === 'store' || state.view === 'catalog') render();
+      if (changed && (state.view === 'store' || state.view === 'catalog')) render();
     } catch (error) { if (state.view === 'store') toast(error.message || 'No pudimos actualizar el catálogo. Vuelve a intentarlo.', true); }
   }
   if (catalogChannel) catalogChannel.onmessage = event => { if (event.data?.type === 'catalog-updated') refreshCatalog(); };
@@ -231,7 +235,7 @@
     if (!publicMode && !state.businesses.length) { $('#app').innerHTML = `${state.user ? cloud.renderAccount(state.user) : ''}${cloud.renderNoBusinesses(state.user)}`; $('#app').setAttribute('aria-busy','false'); return; }
     if (state.routeError) { $('#app').innerHTML = `<div class="storefront-shell"><main class="sf-empty"><h1>Este negocio no está disponible.</h1><p>Revisa el enlace o vuelve a intentarlo.</p><a class="sf-button" href="${publicMode ? '/' : escape(businessHash('editor', state.activeBusinessId))}">${publicMode ? 'Ir al inicio' : 'Volver al formulario'}</a></main></div>`; $('#app').setAttribute('aria-busy','false'); return; }
     if (state.view === 'store' && window.MostradorStorefront) {
-      $('#app').innerHTML = window.MostradorStorefront.render({products: state.products, settings: state.settings, selectedId: state.selectedId, photoIndex: state.photoIndex, formatPrice: priceLabel, formatAvailability: availability, contactHref: whatsappUrl, escape, icon, publicMode, publicUrl: cloud.publicHref(state.businessId), storeHash: publicMode ? cloud.publicHref(state.businessId) : businessHash('store'), productHash, adminHash: publicMode ? '/panel' : businessHash('editor')});
+      $('#app').innerHTML = window.MostradorStorefront.render({products: state.products, settings: state.settings, selectedId: state.selectedId, photoIndex: state.photoIndex, formatPrice: priceLabel, formatAvailability: availability, contactHref: whatsappUrl, escape, icon, publicMode, publicUrl: cloud.publicHref(state.businessId), storeHash: publicMode ? cloud.publicHref(state.businessId) + businessHash('store') : businessHash('store'), productHash, adminHash: publicMode ? '/panel' : businessHash('editor')});
       if (state.storageError) { const warning = document.createElement('p'); warning.className = 'notice'; warning.setAttribute('role','alert'); warning.textContent = state.storageError; $('#app').prepend(warning); }
       $('#app').setAttribute('aria-busy', 'false');
       return;

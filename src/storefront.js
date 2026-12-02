@@ -146,7 +146,7 @@
 
     function card(item) {
       const photo = photosOf(item)[0];
-      return `<article class="storefront-card sf-product"><a class="sf-card-link" href="${esc(productHref(item))}" aria-label="${esc(`Ver detalles de ${item.name}`)}"><div class="sf-artwork">${photo ? `<img src="${esc(photo.data)}" alt="${esc(item.name)}" loading="lazy">` : imagePlaceholder()}</div><div class="sf-product-info"><h3>${esc(item.name)}</h3>${price(item)}${item.availability !== 'available' ? availability(item) : ''}</div></a></article>`;
+      return `<article class="storefront-card sf-product"><a class="sf-card-link" href="${esc(productHref(item))}" aria-label="${esc(`Ver detalles de ${item.name}`)}"><div class="sf-artwork">${photo ? `<img src="${esc(photo.data)}" alt="${esc(item.name)}" loading="lazy">` : imagePlaceholder()}</div><div class="sf-product-info"><h3>${esc(item.name)}</h3>${price(item)}${item.availability !== 'available' ? availability(item) : ''}</div></a><a class="sf-card-details" href="${esc(productHref(item))}" aria-label="${esc(`Ver detalles de ${item.name}`)}">Ver detalles${mark('arrow')}</a></article>`;
     }
 
     function catalog() {

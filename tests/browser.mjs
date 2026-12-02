@@ -211,7 +211,9 @@ try {
   for(const width of [320,390,1024]) { await visitor.setViewportSize({width,height:950}); await noOverflow(visitor,'Catálogo público adaptable a '+width); }
   await visitor.setViewportSize({width:390,height:844});
   await visitor.screenshot({path:path.join(out,'mock-public-390.png'),fullPage:true});
-  await visitor.locator('.storefront-card a[href*="#producto/"]').first().click();
+  await visitor.evaluate(()=>{window.__catalogDocumentMarker='same-document';});
+  check('Cada producto tiene un botón visible para ver sus detalles',await visitor.locator('.sf-card-details').count()===1&&await visitor.locator('.sf-card-details').isVisible());
+  await visitor.locator('.sf-card-details').first().click();
   await visitor.locator('.storefront-detail').getByRole('heading',{name:product.name,exact:true}).waitFor();
   await visitor.waitForFunction(()=>{const image=document.querySelector('.storefront-main-photo');return image?.complete&&image.naturalWidth>0;});
   const firstImage=await visitor.locator('.storefront-main-photo').getAttribute('src');
@@ -221,6 +223,20 @@ try {
   const contact=new URL(await visitor.locator('a.storefront-contact').getAttribute('href'));
   check('WhatsApp prepara destino y producto, sin abrirlo',contact.hostname==='wa.me'&&contact.pathname==='/525500000000'&&contact.searchParams.get('text').includes(product.name));
   await noOverflow(visitor,'Detalle público adaptable a celular');
+  await visitor.locator('.sf-header-back').click();
+  await visitor.locator('.storefront-card').waitFor();
+  check('Volver al catálogo conserva el documento y la memoria de imágenes',await visitor.evaluate(()=>window.__catalogDocumentMarker)==='same-document');
+  await visitor.evaluate(()=>{window.__catalogImage=document.querySelector('.storefront-card img');});
+  const unchangedRefresh=visitor.waitForResponse(response=>new URL(response.url()).pathname==='/rest/v1/rpc/get_public_catalog');
+  await visitor.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await unchangedRefresh; await pause(100);
+  check('Actualizar datos iguales conserva las imágenes en pantalla',await visitor.evaluate(()=>window.__catalogImage===document.querySelector('.storefront-card img')));
+  row.settings_json.tagline='Actualización remota QA';
+  const changedRefresh=visitor.waitForResponse(response=>new URL(response.url()).pathname==='/rest/v1/rpc/get_public_catalog');
+  await visitor.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await changedRefresh;
+  await visitor.getByRole('heading',{name:'Actualización remota QA',exact:true}).waitFor();
+  check('Los cambios reales del negocio siguen apareciendo al actualizar');
   await visitor.evaluate(()=>{location.hash='#administrar';});
   await visitor.locator('.storefront-card').waitFor();
   check('Cambiar hash a administrar mantiene el modo público',await visitor.locator('#product-form,#settings-form,.sidebar,#business-switcher').count()===0);
