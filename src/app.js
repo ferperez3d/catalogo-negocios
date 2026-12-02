@@ -424,15 +424,20 @@
       if (state.busy || state.photoBusy || state.catalogBusy || state.switching) { el.value = state.businessId; return; }
       location.hash = businessHash(state.view === 'store' ? 'settings' : state.view, el.value); return;
     }
-    if (el.id === 'business-logo') {
+    if (el.id === 'business-logo' || el.id === 'business-cover') {
       const file = el.files[0]; if (!file || state.photoBusy) return;
       captureBranding(el.closest('form'));
       const id = state.businessId, draft = brandingDraft();
+      const isCover = el.id === 'business-cover';
+      const status = isCover ? $('[data-cover-status]') : null;
+      if (status) status.textContent = 'Preparando tu portada…';
+      const feedback = isCover ? $('#business-cover-error') : $('#settings-error');
+      if (feedback) feedback.textContent = '';
       state.photoBusy = true; syncCatalogControls();
       let success = false;
-      try { draft.logo = await window.MostradorBranding.prepareImage(file); brandingDirty.add(id); success = true; }
-      catch (error) { $('#settings-error').textContent = error.message; el.value = ''; }
-      finally { state.photoBusy = false; if (success && state.businessId === id) render(); else syncCatalogControls(); }
+      try { draft[isCover ? 'cover' : 'logo'] = await window.MostradorBranding[isCover ? 'prepareCover' : 'prepareImage'](file); brandingDirty.add(id); success = true; }
+      catch (error) { if (feedback) feedback.textContent = error.message; el.value = ''; }
+      finally { state.photoBusy = false; if (status) status.textContent = ''; if (success && state.businessId === id) render(); else syncCatalogControls(); }
       return;
     }
     if (el.closest('#settings-form')) { captureBranding(el.closest('form')); return; }
@@ -453,7 +458,7 @@
     if (el.dataset.storePhoto !== undefined) { state.photoIndex = Number(el.dataset.storePhoto); render(); $(`[data-store-photo="${state.photoIndex}"]`)?.focus({preventScroll:true}); return; }
     if (publicMode) return;
     if (el.dataset.action === 'add-business') { showBusinessDialog(); return; }
-    if (el.dataset.action === 'remove-logo') { brandingDraft().logo = ''; brandingDirty.add(state.businessId); render(); return; }
+    if (el.dataset.action === 'remove-logo' || el.dataset.action === 'remove-cover') { brandingDraft()[el.dataset.action === 'remove-cover' ? 'cover' : 'logo'] = ''; brandingDirty.add(state.businessId); render(); return; }
     if (el.dataset.nav) { state.view = el.dataset.nav; state.selectedId = null; state.photoIndex = 0; state.errors = {}; state.query = ''; state.filter = 'all'; rememberRoute(); render(); focusHeading(); return; }
     if (el.dataset.kind) { state.draft.kind = el.dataset.kind; queueDraft(); render(); return; }
     if (el.dataset.filter) { state.filter = el.dataset.filter; render(); return; }

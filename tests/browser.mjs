@@ -51,6 +51,8 @@ const productKeys=['id','kind','name','description','category','priceType','pric
 function publicDto(row) { return {business:{id:row.id,name:row.name,slug:row.slug},settings:whitelist(row.settings_json,settingsKeys),products:row.products_json.filter(product=>product.visible===true).map(product=>whitelist(product,productKeys))}; }
 const png=await sharp({create:{width:800,height:650,channels:3,background:'#ba8b67'}}).png().toBuffer();
 const png2=await sharp({create:{width:650,height:800,channels:3,background:'#7b9d91'}}).png().toBuffer();
+const coverPng=await sharp({create:{width:3200,height:1800,channels:3,background:'#d5e3d8'}}).png().toBuffer();
+const coverWebp=await sharp({create:{width:2048,height:1152,channels:3,background:'#e3d4c5'}}).webp().toBuffer();
 function jwtUser(header='') {
   try { const claims=JSON.parse(Buffer.from(header.replace(/^Bearer\s+/i,'').split('.')[1]||'','base64url').toString()); return Object.values(users).find(user=>user.id===claims.sub)||null; } catch { return null; }
 }
@@ -175,6 +177,55 @@ try {
   await admin.getByRole('button',{name:'Guardar datos del negocio',exact:true}).click();
   await until(()=>row.settings_json.name,value=>value==='Barro & Café QA','Marca guardada');
   check('Personalización se guarda usando RPC simulado',row.settings_json.whatsapp==='525500000000');
+
+  // Cover changes use only this in-memory business and intercepted Storage.
+  // The prepared data URL is inspected before any mock upload, then the UI is
+  // reloaded to verify the persisted reference rather than the current draft.
+  await admin.locator('#business-cover').waitFor();
+  const coverInput=admin.locator('#business-cover');
+  const coverAccept=await coverInput.getAttribute('accept');
+  check('El campo de portada admite JPG, PNG y WebP',await coverInput.getAttribute('name')==='coverFile' && ['image/jpeg','image/png','image/webp'].every(type=>String(coverAccept).includes(type)));
+  check('Mi negocio no añade un campo de subtítulo de bienvenida',await admin.locator('[name="heroEyebrow"]').count()===0);
+  await coverInput.setInputFiles({name:'portada-inicial.png',mimeType:'image/png',buffer:coverPng});
+  await admin.locator('.branding-cover-preview img').waitFor();
+  const preparedCover=await admin.locator('.branding-cover-preview img').getAttribute('src');
+  const preparedBytes=Buffer.from(preparedCover.split(',')[1]||'','base64');
+  const preparedMetadata=await sharp(preparedBytes).metadata();
+  check('La portada PNG se prepara como JPEG horizontal de hasta 1600 px y menos de 2 MiB',preparedCover.startsWith('data:image/jpeg;base64,')&&preparedMetadata.format==='jpeg'&&preparedMetadata.width===1600&&preparedMetadata.height===900&&preparedBytes.length<2*1024*1024);
+  const liveCover=admin.locator('img.branding-preview-cover,.branding-preview-cover img');
+  check('La nueva portada aparece también en la vista previa del negocio',await liveCover.count()===1&&await liveCover.getAttribute('src')===preparedCover);
+  await coverInput.setInputFiles({name:'portada-invalida.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>')});
+  await admin.locator('#business-cover-error').filter({hasText:/JPG|PNG|WebP/}).waitFor();
+  check('Una portada SVG muestra el error junto al campo y conserva la vista previa anterior',await admin.locator('#business-cover-error').getAttribute('role')==='alert'&&await admin.locator('.branding-cover-preview img').getAttribute('src')===preparedCover&&await liveCover.getAttribute('src')===preparedCover&&await coverInput.inputValue()==='');
+  await coverInput.setInputFiles({name:'portada-grande.jpg',mimeType:'image/jpeg',buffer:Buffer.alloc(12*1024*1024+1)});
+  await admin.locator('#business-cover-error').filter({hasText:/12\s?MB/}).waitFor();
+  check('Una portada de más de 12 MB se rechaza sin reemplazar la imagen anterior',await admin.locator('.branding-cover-preview img').getAttribute('src')===preparedCover&&await liveCover.getAttribute('src')===preparedCover&&await coverInput.inputValue()==='');
+  await admin.getByRole('button',{name:'Guardar datos del negocio',exact:true}).click();
+  await until(()=>row.settings_json.cover,value=>String(value).startsWith('storage:catalog-media/'+users.a.id+'/'+businessId+'/'),'Portada guardada');
+  const firstCoverRef=row.settings_json.cover;
+  check('La portada guardada pertenece al negocio y no contiene tokens',!firstCoverRef.includes('token=')&&bBusiness.settings_json.cover==='');
+  await until(()=>admin.locator('#settings-form button[type="submit"]').isEnabled(),Boolean,'Guardado de portada terminado');
+  await admin.reload();
+  await admin.locator('.branding-cover-preview img').waitFor();
+  const restoredCover=await admin.locator('.branding-cover-preview img').getAttribute('src');
+  check('Recargar recupera la portada guardada desde el Storage simulado',restoredCover.includes('/storage/v1/object/sign/catalog-media/'+firstCoverRef.slice('storage:catalog-media/'.length)));
+  await admin.locator('#business-cover').setInputFiles({name:'portada-nueva.webp',mimeType:'image/webp',buffer:coverWebp});
+  await until(()=>admin.locator('.branding-cover-preview img').getAttribute('src'),value=>String(value).startsWith('data:image/jpeg;base64,'),'Portada reemplazada en borrador');
+  const replacementCover=await admin.locator('.branding-cover-preview img').getAttribute('src');
+  check('Reemplazar por WebP actualiza ambas vistas previas sin cambiar aún el registro guardado',replacementCover!==preparedCover&&await liveCover.getAttribute('src')===replacementCover&&row.settings_json.cover===firstCoverRef);
+  await admin.getByRole('button',{name:'Guardar datos del negocio',exact:true}).click();
+  await until(()=>row.settings_json.cover,value=>value!==firstCoverRef&&String(value).startsWith('storage:catalog-media/'+users.a.id+'/'+businessId+'/'),'Reemplazo de portada guardado');
+  const replacementCoverRef=row.settings_json.cover;
+  check('El reemplazo usa una referencia nueva y retira la anterior del acceso público simulado',replacementCoverRef!==firstCoverRef&&!canReadMedia(firstCoverRef.slice('storage:catalog-media/'.length),null));
+  await until(()=>admin.locator('#settings-form button[type="submit"]').isEnabled(),Boolean,'Guardado del reemplazo terminado');
+  await admin.locator('[data-action="remove-cover"]').click();
+  check('Quitar portada limpia ambas vistas previas antes de guardar',await admin.locator('.branding-cover-preview img').count()===0&&await liveCover.count()===0&&row.settings_json.cover===replacementCoverRef);
+  await admin.getByRole('button',{name:'Guardar datos del negocio',exact:true}).click();
+  await until(()=>row.settings_json.cover,value=>value==='','Portada vacía guardada');
+  await until(()=>admin.locator('#settings-form button[type="submit"]').isEnabled(),Boolean,'Eliminación de portada terminada');
+  await admin.reload();
+  await admin.locator('#settings-form').waitFor();
+  check('La portada permanece vacía al recargar y no se hereda a otra cuenta',await admin.locator('.branding-cover-preview img').count()===0&&await liveCover.count()===0&&bBusiness.settings_json.cover===''&&!canReadMedia(replacementCoverRef.slice('storage:catalog-media/'.length),null));
   await admin.getByRole('button',{name:'Agregar',exact:true}).click();
   await admin.locator('#name').fill('Jarrón café & barro QA');
   await admin.locator('#description').fill('Pieza artesanal. Colores y envío por confirmar.');
@@ -208,6 +259,7 @@ try {
   await visitor.goto(new URL('/c/'+row.slug,base).href);
   await visitor.locator('.storefront-card').waitFor();
   check('Visitante sin sesión ve únicamente producto visible',await visitor.locator('.storefront-card').count()===1&&!(await visitor.locator('#app').innerText()).includes('NO_PUBLICAR'));
+  check('La portada pública omite el subtítulo de bienvenida retirado',await visitor.locator('.sf-hero .sf-eyebrow').count()===0);
   for(const width of [320,390,1024]) { await visitor.setViewportSize({width,height:950}); await noOverflow(visitor,'Catálogo público adaptable a '+width); }
   await visitor.setViewportSize({width:390,height:844});
   await visitor.screenshot({path:path.join(out,'mock-public-390.png'),fullPage:true});

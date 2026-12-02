@@ -83,7 +83,6 @@
       return ['aboutTitle', 'contactTitle', 'socialTitle'].includes(key) ? text || fallback : text;
     };
     const headerNote = copy('headerNote', 'Bienvenido a nuestro catálogo.');
-    const heroEyebrow = copy('heroEyebrow', 'Nuestro catálogo');
     const footerNote = copy('footerNote', 'Gracias por visitarnos.', 160);
     const visible = products.filter(product => product && product.visible === true);
     const businessName = String(settings.name || '').trim() || 'Nuestro catálogo';
@@ -153,7 +152,7 @@
       if (!visible.length) return `<main class="sf-empty"><span class="sf-empty-icon" aria-hidden="true">${icon('shop')}</span><h1>Algo bueno está por llegar.</h1><p>Todavía no hay productos o servicios publicados. Vuelve pronto.</p></main>`;
       const cover = safeImage(settings.cover);
       const description = String(settings.description || '').trim();
-      return `<section class="sf-hero${cover ? '' : ' sf-hero-text-only'}" aria-labelledby="sf-hero-heading"><div class="sf-hero-copy">${heroEyebrow ? `<p class="sf-eyebrow">${esc(heroEyebrow)}</p>` : ''}<h1 id="sf-hero-heading">${esc(String(settings.tagline || '').trim() || businessName)}</h1>${description ? `<p class="sf-hero-description">${esc(description)}</p>` : ''}</div>${cover ? `<figure class="sf-hero-art"><img src="${esc(cover)}" alt="${esc(businessName)}" fetchpriority="high"></figure>` : ''}</section><main class="sf-main" id="sf-catalog"><div class="sf-section-heading"><h2>Catálogo</h2></div><div class="sf-products">${visible.map(card).join('')}</div></main>`;
+      return `<section class="sf-hero${cover ? '' : ' sf-hero-text-only'}" aria-labelledby="sf-hero-heading"><div class="sf-hero-copy"><h1 id="sf-hero-heading">${esc(String(settings.tagline || '').trim() || businessName)}</h1>${description ? `<p class="sf-hero-description">${esc(description)}</p>` : ''}</div>${cover ? `<figure class="sf-hero-art"><img src="${esc(cover)}" alt="${esc(businessName)}" fetchpriority="high"></figure>` : ''}</section><main class="sf-main" id="sf-catalog"><div class="sf-section-heading"><h2>Catálogo</h2></div><div class="sf-products">${visible.map(card).join('')}</div></main>`;
     }
 
     function detail(item) {
